@@ -311,7 +311,7 @@
         <div class="panel" style="margin-top:26px;">
           <div class="score-head">
             <div class="score-big"><span id="scoreNum">0</span> de 10</div>
-            <p class="score-sub" id="scoreText">coincidencias perfectas</p>
+            <p class="score-sub" id="scoreText">coincidencias en total</p>
             <div class="score-tags">
               <span class="tag perfect" id="tagPerfect">0 perfectas</span>
               <span class="tag partial" id="tagPartial">0 parciales</span>
@@ -679,15 +679,15 @@
           }
           resultsEl.appendChild(card);
         });
-        document.getElementById("scoreNum").textContent = cmp.perfect;
+        document.getElementById("scoreNum").textContent = cmp.score;
         document.getElementById("tagPerfect").textContent = cmp.perfect + (cmp.perfect === 1 ? " perfecta" : " perfectas");
         document.getElementById("tagPartial").textContent = cmp.partial + (cmp.partial === 1 ? " parcial" : " parciales");
         document.getElementById("tagNone").textContent = cmp.none + " sin coincidencia";
         var st = document.getElementById("scoreText");
-        if (cmp.perfect >= 8) st.textContent = "coincidencias perfectas. Están en la misma sintonía.";
-        else if (cmp.perfect >= 5) st.textContent = "coincidencias perfectas. Se conocen muy bien.";
-        else if (cmp.perfect >= 3) st.textContent = "coincidencias perfectas. Y las diferencias también cuentan.";
-        else st.textContent = "coincidencias perfectas. Hoy tocó descubrirse de nuevo.";
+        if (cmp.score >= 8) st.textContent = "coincidencias en total. Están en la misma sintonía.";
+        else if (cmp.score >= 5) st.textContent = "coincidencias en total. Se conocen muy bien.";
+        else if (cmp.score >= 3) st.textContent = "coincidencias en total. Y las diferencias también cuentan.";
+        else st.textContent = "coincidencias en total. Hoy tocó descubrirse de nuevo.";
         show("resultsSection");
       }
 
