@@ -126,7 +126,9 @@ function buildComparison(room, me) {
     perfect: counts.perfect,
     partial: counts.partial,
     none: counts.none,
-    percent: counts.perfect * 10,
+    // Puntuación final: perfectas y parciales suman juntas.
+    score: counts.perfect + counts.partial,
+    percent: (counts.perfect + counts.partial) * 10,
     results,
   };
 }
