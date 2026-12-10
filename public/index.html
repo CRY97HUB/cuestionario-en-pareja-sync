@@ -1,0 +1,690 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="dark" />
+    <link rel="icon" href="data:," />
+    <title>Cuestionario en pareja · Sala sincronizada</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;700;800&family=Nunito:ital,wght@0,400;0,600;0,700;0,800;1,600&display=swap" rel="stylesheet" />
+    <style>
+      :root {
+        --bg: #120e1f;
+        --bg-soft: #181129;
+        --card: #1e1832;
+        --card-2: #251d3f;
+        --line: #372d57;
+        --ink: #f3effc;
+        --muted: #b6aad6;
+        --faint: #8d81b3;
+        --pink: #f0568f;
+        --pink-deep: #40202f;
+        --lav: #bcabf5;
+        --violet: #6f5cc0;
+        --violet-deep: #5847a3;
+        --good: #7be0b8;
+        --warn: #ffc46b;
+        --bad: #ff8f8f;
+        --radius: 22px;
+      }
+      * { box-sizing: border-box; }
+      html { scroll-behavior: smooth; }
+      body {
+        margin: 0;
+        background:
+          radial-gradient(720px 420px at 85% -80px, rgba(240, 86, 143, .14), transparent 60%),
+          radial-gradient(820px 520px at -10% 22%, rgba(111, 92, 192, .16), transparent 60%),
+          var(--bg);
+        color: var(--ink);
+        font-family: "Nunito", system-ui, sans-serif;
+        font-size: 17px;
+        line-height: 1.5;
+        -webkit-font-smoothing: antialiased;
+      }
+      .wrap { max-width: 680px; margin: 0 auto; padding: 26px 16px 64px; }
+      h1, h2, h3 { font-family: "Baloo 2", "Nunito", sans-serif; line-height: 1.15; margin: 0; }
+      button, input, textarea { font: inherit; }
+      button { cursor: pointer; }
+      .hidden { display: none !important; }
+
+      /* ---------- Encabezado ---------- */
+      .day-head { margin-bottom: 20px; }
+      .day-meta { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 12px; }
+      .chip {
+        display: inline-flex; align-items: center; gap: 6px;
+        background: var(--card-2); border: 1px solid var(--line);
+        color: var(--muted); border-radius: 999px;
+        padding: 6px 13px; font-size: .86rem; font-weight: 700;
+        min-height: 36px;
+      }
+      .chip strong { color: var(--ink); font-variant-numeric: tabular-nums; }
+      .chip.pink { background: var(--pink-deep); border-color: #5c2c44; color: #ffb9d2; }
+      .day-head h1 { font-size: clamp(1.9rem, 6.4vw, 2.6rem); font-weight: 800; letter-spacing: -.01em; }
+      .day-head p { color: var(--muted); margin: 10px 0 0; max-width: 34rem; }
+
+      /* ---------- Cómo funciona / paneles ---------- */
+      .how, section.panel {
+        background: var(--card); border: 1px solid var(--line); border-radius: var(--radius);
+        padding: 18px; margin-bottom: 22px;
+      }
+      section.panel { padding: 20px 18px; margin-top: 26px; }
+      section.panel h2 { font-size: 1.35rem; margin-bottom: 8px; }
+      section.panel .sub { color: var(--muted); margin: 0 0 16px; }
+      .how h2 { font-size: 1.15rem; margin-bottom: 12px; }
+      .steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
+      .steps li { display: flex; gap: 12px; align-items: flex-start; }
+      .step-n {
+        flex: 0 0 auto; width: 30px; height: 30px; border-radius: 50%;
+        background: var(--pink-deep); color: var(--pink);
+        display: grid; place-items: center; font-family: "Baloo 2", sans-serif; font-weight: 800;
+        margin-top: 1px;
+      }
+      .steps p { margin: 0; color: var(--muted); }
+      .steps p strong { color: var(--ink); }
+
+      /* ---------- Campos y botones ---------- */
+      .field-label { display: block; font-weight: 800; margin: 16px 0 8px; }
+      input.text-input {
+        width: 100%; background: var(--bg-soft); color: var(--ink);
+        border: 1.5px solid var(--line); border-radius: 14px; padding: 14px;
+        font-weight: 700; letter-spacing: .03em;
+      }
+      input.text-input:focus { outline: 2px solid var(--violet); outline-offset: 1px; }
+      input.text-input.code { text-transform: uppercase; text-align: center; font-size: 1.3rem; letter-spacing: .3em; font-family: "Baloo 2", monospace; }
+      .btn {
+        display: inline-flex; align-items: center; justify-content: center; gap: 9px;
+        border: 0; border-radius: 16px; padding: 15px 22px; min-height: 56px;
+        font-weight: 800; font-size: 1.02rem; text-decoration: none;
+        background: linear-gradient(120deg, var(--violet), var(--pink));
+        color: #fff; width: 100%;
+      }
+      .btn:disabled { opacity: .45; cursor: not-allowed; }
+      .btn.ghost { background: var(--card-2); border: 1px solid var(--line); color: var(--ink); }
+      .btn.wa { background: #1faa55; }
+      .btn-row { display: grid; gap: 10px; margin-top: 12px; }
+      @media (min-width: 560px) { .btn-row.two { grid-template-columns: 1fr 1fr; } }
+      .msg { margin-top: 12px; font-weight: 700; font-size: .95rem; min-height: 1.4em; }
+      .msg.err { color: var(--bad); }
+      .msg.ok { color: var(--good); }
+      .divider { display: flex; align-items: center; gap: 12px; color: var(--faint); font-weight: 800; font-size: .85rem; text-transform: uppercase; letter-spacing: .12em; margin: 22px 0 4px; }
+      .divider::before, .divider::after { content: ""; flex: 1; height: 1px; background: var(--line); }
+
+      .code-box {
+        background: var(--bg-soft); border: 1.5px dashed var(--violet); border-radius: 16px;
+        padding: 16px 12px; text-align: center; margin-bottom: 14px;
+      }
+      .code-box .code {
+        font-family: "Baloo 2", monospace; font-weight: 800; letter-spacing: .25em;
+        font-size: clamp(1.6rem, 8vw, 2.1rem); word-break: break-all; color: var(--lav);
+      }
+      .code-box .code-label { color: var(--faint); font-size: .82rem; font-weight: 800; text-transform: uppercase; letter-spacing: .12em; margin-bottom: 6px; }
+
+      /* ---------- Progreso ---------- */
+      .progress-row { display: flex; justify-content: space-between; align-items: baseline; margin: 26px 2px 10px; }
+      .progress-row h2 { font-size: 1.3rem; }
+      .progress-count { color: var(--faint); font-weight: 800; font-size: .95rem; }
+      .bar { height: 9px; border-radius: 99px; background: var(--card-2); border: 1px solid var(--line); overflow: hidden; }
+      .bar i { display: block; height: 100%; width: 0%; border-radius: 99px; background: linear-gradient(90deg, var(--violet), var(--pink)); transition: width .35s ease; }
+
+      /* ---------- Tarjetas de pregunta ---------- */
+      .qcard {
+        background: var(--card); border: 1px solid var(--line); border-radius: var(--radius);
+        padding: 20px 18px 16px; margin-top: 16px;
+      }
+      .qhead { display: flex; gap: 14px; align-items: flex-start; margin-bottom: 14px; }
+      .qnum {
+        flex: 0 0 auto; width: 38px; height: 38px; border-radius: 50%;
+        background: var(--pink-deep); color: var(--pink);
+        display: grid; place-items: center;
+        font-family: "Baloo 2", sans-serif; font-weight: 800; font-size: 1.12rem;
+      }
+      .qhead h3 { font-size: 1.22rem; font-weight: 700; padding-top: 5px; }
+      .qdone { margin-left: auto; flex: 0 0 auto; color: var(--good); font-weight: 800; font-size: .85rem; padding-top: 8px; display: none; }
+      .qcard.answered .qdone { display: block; }
+      .opts { display: grid; gap: 9px; }
+      .opt {
+        display: flex; align-items: center; gap: 11px; text-align: left; width: 100%;
+        background: var(--card-2); color: var(--ink);
+        border: 1.5px solid transparent; border-radius: 15px;
+        padding: 13px 15px; min-height: 52px; font-weight: 700;
+        transition: background .15s ease, border-color .15s ease;
+      }
+      .opt .box {
+        flex: 0 0 auto; width: 24px; height: 24px; border-radius: 8px;
+        border: 2px solid var(--faint); display: grid; place-items: center;
+        color: transparent; font-size: .95rem; line-height: 1;
+      }
+      .opt[aria-pressed="true"] { background: #332a58; border-color: var(--violet); }
+      .opt[aria-pressed="true"] .box { background: var(--violet); border-color: var(--violet); color: #fff; }
+      .opt.depends { border-style: dashed; border-color: var(--line); color: var(--lav); background: transparent; }
+      .opt.depends .box { border-radius: 50%; }
+      .opt.depends[aria-pressed="true"] { background: #332a58; border-color: var(--lav); border-style: solid; }
+      .opt.depends[aria-pressed="true"] .box { background: var(--lav); border-color: var(--lav); color: #241b45; }
+      .qhint { min-height: 1.3em; margin: 9px 2px 0; font-size: .88rem; color: var(--warn); font-weight: 700; }
+      .finish-zone { margin-top: 24px; }
+      .finish-note { text-align: center; color: var(--faint); font-size: .9rem; margin-top: 10px; font-weight: 700; }
+
+      /* ---------- Esperando ---------- */
+      .wait-row { display: flex; gap: 12px; align-items: center; background: var(--card-2); border: 1px solid var(--line); border-radius: 16px; padding: 14px 16px; margin-top: 10px; }
+      .wait-row .avatar { margin-top: 0; }
+      .wait-row .w-name { font-weight: 800; }
+      .wait-row .w-state { color: var(--muted); font-size: .92rem; font-weight: 700; }
+      .wait-row .w-state.done { color: var(--good); }
+      .spinner { width: 26px; height: 26px; border-radius: 50%; border: 3px solid var(--line); border-top-color: var(--pink); animation: spin 1s linear infinite; margin: 18px auto 6px; }
+      @keyframes spin { to { transform: rotate(360deg); } }
+      @media (prefers-reduced-motion: reduce) { .spinner { animation: none; } html { scroll-behavior: auto; } .bar i { transition: none; } }
+
+      /* ---------- Comparación ---------- */
+      .score-head { text-align: center; padding: 6px 0 4px; }
+      .score-big { font-family: "Baloo 2", sans-serif; font-size: 2.5rem; font-weight: 800; line-height: 1; }
+      .score-big span { color: var(--pink); }
+      .score-sub { color: var(--muted); margin-top: 8px; }
+      .score-tags { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin-top: 14px; }
+      .tag { border-radius: 999px; padding: 7px 14px; font-size: .86rem; font-weight: 800; min-height: 36px; display: inline-flex; align-items: center; }
+      .tag.perfect { background: #332a58; color: var(--lav); border: 1px solid var(--violet); }
+      .tag.partial { background: #3a2f16; color: var(--warn); border: 1px solid #6b5518; }
+      .tag.none { background: var(--card-2); color: var(--muted); border: 1px solid var(--line); }
+      .rcard {
+        background: var(--card); border: 1px solid var(--line); border-radius: var(--radius);
+        padding: 20px 18px 16px; margin-top: 16px;
+      }
+      .perfect-card {
+        position: relative; overflow: hidden;
+        background: linear-gradient(130deg, #7d6ac4, #5a48a5);
+        border-radius: 16px; padding: 16px; margin-top: 4px;
+      }
+      .perfect-card .pc-label { font-size: .92rem; color: #e6defc; font-weight: 700; display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+      .perfect-card .pc-answer { font-family: "Baloo 2", sans-serif; font-weight: 700; font-size: 1.28rem; margin-top: 5px; line-height: 1.25; }
+      .perfect-card svg { position: absolute; right: -6px; bottom: -14px; opacity: .28; pointer-events: none; }
+      .avatars { display: inline-flex; }
+      .avatar {
+        width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center;
+        font-weight: 800; font-size: .85rem; border: 2px solid #fff3; flex: 0 0 auto;
+      }
+      .avatar.me { background: #efe9ff; color: #5a48a5; }
+      .avatar.partner { background: var(--pink); color: #fff; margin-left: -8px; }
+      .ans-row {
+        background: var(--card-2); border-radius: 16px; padding: 14px 16px; margin-top: 10px;
+        display: flex; gap: 12px; align-items: flex-start; justify-content: space-between;
+      }
+      .ans-row .a-label { color: var(--muted); font-size: .95rem; }
+      .ans-row .a-text { color: var(--lav); font-weight: 800; font-size: 1.06rem; margin-top: 2px; }
+      .ans-row .avatar { margin-top: 2px; }
+      .ans-row .avatar.partner { margin-left: 0; }
+      .partial-badge {
+        display: inline-block; margin-top: 10px; background: #3a2f16; color: var(--warn);
+        border: 1px solid #6b5518; border-radius: 999px; padding: 6px 13px;
+        font-size: .85rem; font-weight: 800;
+      }
+      .shared-note { color: var(--warn); font-weight: 700; font-size: .92rem; margin-top: 8px; }
+      footer { margin-top: 40px; text-align: center; color: var(--faint); font-size: .88rem; font-weight: 600; }
+    </style>
+  </head>
+  <body>
+    <div class="wrap">
+      <header class="day-head">
+        <div class="day-meta">
+          <span class="chip pink" id="dateChip">Hoy</span>
+          <span class="chip">Tema del día · <strong id="themeName">…</strong></span>
+          <span class="chip">Próximo cuestionario en <strong id="countdown">--:--:--</strong></span>
+        </div>
+        <h1>El cuestionario de hoy, en pareja</h1>
+        <p>Diez preguntas para responder cada uno en su propio teléfono. Cuando los dos terminen, la comparación aparece sola, sin intercambiar códigos.</p>
+      </header>
+
+      <!-- ============ Pantalla 1: sala ============ -->
+      <div id="roomScreen">
+        <div class="how">
+          <h2>Cómo se juega entre dos teléfonos</h2>
+          <ol class="steps">
+            <li><span class="step-n">1</span><p><strong>Uno crea la sala</strong> y comparte el código o el enlace con su pareja.</p></li>
+            <li><span class="step-n">2</span><p><strong>Cada quien responde</strong> en su teléfono: 1 o 2 respuestas por pregunta, o <strong>Depende</strong>.</p></li>
+            <li><span class="step-n">3</span><p><strong>La comparación aparece sola</strong> en cuanto los dos terminan. Sin pegar códigos.</p></li>
+          </ol>
+        </div>
+
+        <section class="panel" style="margin-top:0;">
+          <h2>Tu nombre</h2>
+          <p class="sub">Así te verá tu pareja en la sala.</p>
+          <input class="text-input" id="nameInput" type="text" maxlength="30" placeholder="Escribe tu nombre…" autocomplete="off" />
+
+          <div class="btn-row">
+            <button class="btn" id="createBtn">Crear sala</button>
+          </div>
+
+          <div class="divider">o únete con un código</div>
+          <label class="field-label" for="codeInput">Código de la sala</label>
+          <input class="text-input code" id="codeInput" type="text" maxlength="4" placeholder="ABCD" autocomplete="off" autocapitalize="characters" spellcheck="false" />
+          <div class="btn-row">
+            <button class="btn ghost" id="joinBtn">Unirme a la sala</button>
+          </div>
+          <p class="msg" id="roomMsg"></p>
+        </section>
+      </div>
+
+      <!-- ============ Pantalla 2: compartir código de sala ============ -->
+      <section class="panel hidden" id="shareScreen">
+        <h2>Tu sala está lista</h2>
+        <p class="sub">Comparte este código o el enlace con tu pareja para que se una desde su teléfono.</p>
+        <div class="code-box">
+          <div class="code-label">Código de la sala</div>
+          <div class="code" id="roomCode">—</div>
+        </div>
+        <div class="btn-row two">
+          <button class="btn ghost" id="copyCodeBtn">Copiar código</button>
+          <a class="btn wa" id="waBtn" href="#" target="_blank" rel="noopener">Enviar por WhatsApp</a>
+        </div>
+        <p class="msg" id="copyMsg"></p>
+        <div class="btn-row">
+          <button class="btn" id="startBtn">Empezar a responder</button>
+        </div>
+      </section>
+
+      <!-- ============ Pantalla 3: cuestionario ============ -->
+      <div id="quizScreen" class="hidden">
+        <div class="progress-row">
+          <h2>Preguntas de hoy</h2>
+          <span class="progress-count" id="progressCount">0 de 10</span>
+        </div>
+        <div class="bar" aria-hidden="true"><i id="progressBar"></i></div>
+        <div id="quiz"></div>
+        <div class="finish-zone">
+          <button class="btn" id="finishBtn" disabled>Enviar mis respuestas</button>
+          <p class="finish-note" id="finishNote">Responde las 10 preguntas para enviar.</p>
+        </div>
+        <p class="msg" id="sendMsg"></p>
+      </div>
+
+      <!-- ============ Pantalla 4: esperando ============ -->
+      <section class="panel hidden" id="waitScreen">
+        <h2>Respuestas enviadas</h2>
+        <p class="sub">En cuanto tu pareja termine, la comparación aparecerá sola aquí.</p>
+        <div class="spinner" aria-hidden="true"></div>
+        <div id="waitList"></div>
+        <p class="msg" id="waitMsg"></p>
+      </section>
+
+      <!-- ============ Pantalla 5: resultados ============ -->
+      <section class="hidden" id="resultsSection">
+        <div class="panel" style="margin-top:26px;">
+          <div class="score-head">
+            <div class="score-big"><span id="scoreNum">0</span> de 10</div>
+            <p class="score-sub" id="scoreText">coincidencias perfectas</p>
+            <div class="score-tags">
+              <span class="tag perfect" id="tagPerfect">0 perfectas</span>
+              <span class="tag partial" id="tagPartial">0 parciales</span>
+              <span class="tag none" id="tagNone">0 sin coincidencia</span>
+            </div>
+          </div>
+        </div>
+        <div id="results"></div>
+      </section>
+
+      <footer>Un cuestionario nuevo cada día. Las salas caducan a las 24 horas y nada queda guardado en ningún servidor después.</footer>
+    </div>
+
+    <script>
+      "use strict";
+      var DEPENDS = 16;
+      var state = {
+        code: null, playerId: null, myName: "", date: "", themeName: "",
+        questions: [], answers: [], pollTimer: null
+      };
+
+      /* ---------- Fecha y cuenta atrás ---------- */
+      var now = new Date();
+      var MESES = ["enero","febrero","marzo","abril","mayo","junio","julio","agosto","septiembre","octubre","noviembre","diciembre"];
+      var DIAS = ["domingo","lunes","martes","miércoles","jueves","viernes","sábado"];
+      document.getElementById("dateChip").textContent =
+        DIAS[now.getDay()] + " " + now.getDate() + " de " + MESES[now.getMonth()];
+      function tickCountdown() {
+        var t = new Date();
+        var next = new Date(t.getFullYear(), t.getMonth(), t.getDate() + 1, 0, 0, 0);
+        var diff = Math.max(0, next - t);
+        var h = Math.floor(diff / 3600000), m = Math.floor(diff % 3600000 / 60000), s = Math.floor(diff % 60000 / 1000);
+        document.getElementById("countdown").textContent =
+          String(h).padStart(2, "0") + ":" + String(m).padStart(2, "0") + ":" + String(s).padStart(2, "0");
+      }
+      tickCountdown();
+      setInterval(tickCountdown, 1000);
+
+      function show(id) {
+        ["roomScreen", "shareScreen", "quizScreen", "waitScreen", "resultsSection"].forEach(function (s) {
+          document.getElementById(s).classList.toggle("hidden", s !== id);
+        });
+        if (id) document.getElementById(id).scrollIntoView({ behavior: "smooth", block: "start" });
+      }
+
+      async function api(path, opts) {
+        const res = await fetch(path, opts);
+        const data = await res.json().catch(function () { return {}; });
+        if (!res.ok) throw new Error(data.error || "Error de conexión con el servidor.");
+        return data;
+      }
+
+      /* ---------- Cargar preguntas de hoy desde el servidor ---------- */
+      async function loadToday() {
+        const t = await api("/api/today");
+        state.date = t.date;
+        state.themeName = t.themeName;
+        state.questions = t.questions;
+        document.getElementById("themeName").textContent = t.themeName;
+        return t;
+      }
+      loadToday().catch(function (e) {
+        document.getElementById("roomMsg").textContent = "No se pudo cargar el cuestionario: " + e.message;
+        document.getElementById("roomMsg").className = "msg err";
+      });
+
+      /* ---------- Pantalla de sala ---------- */
+      var roomMsg = document.getElementById("roomMsg");
+      function setRoomMsg(text, ok) {
+        roomMsg.textContent = text;
+        roomMsg.className = "msg " + (ok ? "ok" : "err");
+      }
+
+      // Si el enlace trae ?room=XXXX, prellenar el código.
+      var params = new URLSearchParams(location.search);
+      var preCode = (params.get("room") || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
+      if (preCode) document.getElementById("codeInput").value = preCode;
+
+      function roomLink(code) {
+        return location.origin + location.pathname + "?room=" + code;
+      }
+
+      document.getElementById("createBtn").addEventListener("click", async function () {
+        var name = document.getElementById("nameInput").value.trim();
+        if (!name) { setRoomMsg("Escribe tu nombre primero."); return; }
+        setRoomMsg("");
+        try {
+          const r = await api("/api/rooms", {
+            method: "POST", headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ name: name })
+          });
+          state.code = r.code; state.playerId = r.playerId; state.myName = name;
+          localStorage.setItem("cq-room", r.code);
+          localStorage.setItem("cq-player", r.playerId);
+          localStorage.setItem("cq-name", name);
+          document.getElementById("roomCode").textContent = r.code;
+          var msg = "Únete a nuestro cuestionario en pareja de hoy con el código " + r.code + " o este enlace: " + roomLink(r.code);
+          document.getElementById("waBtn").href = "https://wa.me/?text=" + encodeURIComponent(msg);
+          show("shareScreen");
+        } catch (e) { setRoomMsg(e.message); }
+      });
+
+      document.getElementById("joinBtn").addEventListener("click", async function () {
+        var name = document.getElementById("nameInput").value.trim();
+        var code = document.getElementById("codeInput").value.trim().toUpperCase();
+        if (!name) { setRoomMsg("Escribe tu nombre primero."); return; }
+        if (!code) { setRoomMsg("Escribe el código de la sala."); return; }
+        setRoomMsg("");
+        try {
+          const r = await api("/api/rooms/" + encodeURIComponent(code) + "/join", {
+            method: "POST", headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ name: name })
+          });
+          state.code = r.code; state.playerId = r.playerId; state.myName = name;
+          localStorage.setItem("cq-room", r.code);
+          localStorage.setItem("cq-player", r.playerId);
+          localStorage.setItem("cq-name", name);
+          startQuiz();
+        } catch (e) { setRoomMsg(e.message); }
+      });
+
+      document.getElementById("copyCodeBtn").addEventListener("click", function () {
+        var msg = document.getElementById("copyMsg");
+        function done() { msg.textContent = "Código copiado. Mándaselo a tu pareja."; msg.className = "msg ok"; }
+        function fail() { msg.textContent = "No se pudo copiar solo. Cópialo a mano."; msg.className = "msg err"; }
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(state.code).then(done, fail);
+        } else { fail(); }
+      });
+
+      document.getElementById("startBtn").addEventListener("click", startQuiz);
+
+      /* ---------- Cuestionario ---------- */
+      var heartsSvg = '<svg width="86" height="86" viewBox="0 0 24 24" fill="#ffffff" aria-hidden="true"><path d="M12 21s-7.5-4.9-10-9.3C.4 8.6 2.3 5 5.7 5c2 0 3.4 1.1 4.3 2.4h4c.9-1.3 2.3-2.4 4.3-2.4 3.4 0 5.3 3.6 3.7 6.7C19.5 16.1 12 21 12 21z" opacity=".55" transform="scale(.62) translate(2 6)"/><path d="M12 21s-7.5-4.9-10-9.3C.4 8.6 2.3 5 5.7 5c2 0 3.4 1.1 4.3 2.4C10.9 6.1 12.3 5 14.3 5c3.4 0 5.3 3.6 3.7 6.7C19.5 16.1 12 21 12 21z" transform="scale(.45) translate(14 12)"/></svg>';
+
+      function startQuiz() {
+        if (!state.questions.length) {
+          loadToday().then(startQuiz).catch(function (e) { setRoomMsg(e.message); });
+          return;
+        }
+        state.answers = state.questions.map(function () { return 0; });
+        buildQuiz();
+        show("quizScreen");
+      }
+
+      function buildQuiz() {
+        var quizEl = document.getElementById("quiz");
+        quizEl.innerHTML = "";
+        state.questions.forEach(function (item, qi) {
+          var card = document.createElement("article");
+          card.className = "qcard";
+          card.id = "qcard-" + qi;
+          var head = document.createElement("div");
+          head.className = "qhead";
+          head.innerHTML = '<span class="qnum">' + (qi + 1) + '</span><h3></h3><span class="qdone">Listo ✓</span>';
+          head.querySelector("h3").textContent = item.q;
+          card.appendChild(head);
+          var opts = document.createElement("div");
+          opts.className = "opts";
+          item.o.forEach(function (label, oi) {
+            var b = document.createElement("button");
+            b.type = "button";
+            b.className = "opt";
+            b.setAttribute("aria-pressed", "false");
+            b.dataset.q = qi; b.dataset.bit = (1 << oi);
+            b.innerHTML = '<span class="box">✓</span><span class="opt-label"></span>';
+            b.querySelector(".opt-label").textContent = label;
+            b.addEventListener("click", function () { toggleOption(qi, 1 << oi); });
+            opts.appendChild(b);
+          });
+          var dep = document.createElement("button");
+          dep.type = "button";
+          dep.className = "opt depends";
+          dep.setAttribute("aria-pressed", "false");
+          dep.dataset.q = qi; dep.dataset.bit = "depends";
+          dep.innerHTML = '<span class="box">✓</span><span class="opt-label">Depende</span>';
+          dep.addEventListener("click", function () { toggleDepends(qi); });
+          opts.appendChild(dep);
+          card.appendChild(opts);
+          var hint = document.createElement("p");
+          hint.className = "qhint";
+          hint.id = "hint-" + qi;
+          card.appendChild(hint);
+          quizEl.appendChild(card);
+        });
+        updateProgress();
+      }
+
+      function setHint(qi, text) { document.getElementById("hint-" + qi).textContent = text; }
+
+      function refreshCard(qi) {
+        var card = document.getElementById("qcard-" + qi);
+        var val = state.answers[qi];
+        card.querySelectorAll(".opt").forEach(function (b) {
+          var on;
+          if (b.dataset.bit === "depends") on = (val === DEPENDS);
+          else on = (val !== DEPENDS) && ((val & parseInt(b.dataset.bit, 10)) !== 0);
+          b.setAttribute("aria-pressed", on ? "true" : "false");
+        });
+        card.classList.toggle("answered", val !== 0);
+        updateProgress();
+      }
+
+      function toggleOption(qi, bit) {
+        var val = state.answers[qi];
+        if (val === DEPENDS) val = 0;
+        if (val & bit) {
+          state.answers[qi] = val & ~bit;
+          setHint(qi, "");
+        } else {
+          var count = 0, v = val;
+          while (v) { count += v & 1; v >>= 1; }
+          if (count >= 2) {
+            setHint(qi, "Máximo 2 respuestas por pregunta. Quita una o elige «Depende».");
+            return;
+          }
+          state.answers[qi] = val | bit;
+          setHint(qi, "");
+        }
+        refreshCard(qi);
+      }
+
+      function toggleDepends(qi) {
+        state.answers[qi] = (state.answers[qi] === DEPENDS) ? 0 : DEPENDS;
+        setHint(qi, "");
+        refreshCard(qi);
+      }
+
+      function answeredCount() { return state.answers.filter(function (a) { return a !== 0; }).length; }
+
+      var finishBtn = document.getElementById("finishBtn");
+      var finishNote = document.getElementById("finishNote");
+      function updateProgress() {
+        var n = answeredCount();
+        document.getElementById("progressCount").textContent = n + " de 10";
+        document.getElementById("progressBar").style.width = (n * 10) + "%";
+        finishBtn.disabled = n !== 10;
+        finishNote.textContent = n === 10
+          ? "Ya puedes enviar tus respuestas."
+          : "Te falta" + (10 - n === 1 ? "" : "n") + " " + (10 - n) + " pregunta" + (10 - n === 1 ? "" : "s") + " por responder.";
+      }
+
+      document.getElementById("finishBtn").addEventListener("click", async function () {
+        var sendMsg = document.getElementById("sendMsg");
+        sendMsg.textContent = "Enviando tus respuestas…";
+        sendMsg.className = "msg";
+        try {
+          await api("/api/rooms/" + encodeURIComponent(state.code) + "/answers", {
+            method: "POST", headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ playerId: state.playerId, answers: state.answers })
+          });
+          sendMsg.textContent = "";
+          show("waitScreen");
+          startPolling();
+        } catch (e) {
+          sendMsg.textContent = e.message;
+          sendMsg.className = "msg err";
+        }
+      });
+
+      /* ---------- Espera y comparativa automática ---------- */
+      function startPolling() {
+        stopPolling();
+        pollOnce();
+        state.pollTimer = setInterval(pollOnce, 5000);
+      }
+      function stopPolling() {
+        if (state.pollTimer) { clearInterval(state.pollTimer); state.pollTimer = null; }
+      }
+
+      async function pollOnce() {
+        var waitMsg = document.getElementById("waitMsg");
+        try {
+          const st = await api("/api/rooms/" + encodeURIComponent(state.code));
+          renderWait(st);
+          if (st.bothDone) {
+            stopPolling();
+            const cmp = await api("/api/rooms/" + encodeURIComponent(state.code) + "/compare?playerId=" + encodeURIComponent(state.playerId));
+            renderResults(cmp);
+          }
+        } catch (e) {
+          waitMsg.textContent = e.message;
+          waitMsg.className = "msg err";
+          if (/no existe o ya caducó/.test(e.message)) stopPolling();
+        }
+      }
+
+      function renderWait(st) {
+        var list = document.getElementById("waitList");
+        list.innerHTML = "";
+        st.players.forEach(function (p, i) {
+          var row = document.createElement("div");
+          row.className = "wait-row";
+          var av = document.createElement("span");
+          av.className = "avatar " + (i === 0 ? "me" : "partner");
+          av.textContent = p.name.slice(0, 1).toUpperCase();
+          var mid = document.createElement("div");
+          var nm = document.createElement("div"); nm.className = "w-name"; nm.textContent = p.name;
+          var stt = document.createElement("div");
+          stt.className = "w-state" + (p.done ? " done" : "");
+          stt.textContent = p.done ? "Ya respondió ✓" : "Todavía respondiendo…";
+          mid.appendChild(nm); mid.appendChild(stt);
+          row.appendChild(av); row.appendChild(mid);
+          list.appendChild(row);
+        });
+        if (st.players.length < 2) {
+          var row = document.createElement("div");
+          row.className = "wait-row";
+          var av = document.createElement("span");
+          av.className = "avatar partner"; av.textContent = "?";
+          var mid = document.createElement("div");
+          var nm = document.createElement("div"); nm.className = "w-name"; nm.textContent = "Tu pareja";
+          var stt = document.createElement("div"); stt.className = "w-state";
+          stt.textContent = "Aún no se unió a la sala. Comparte el código " + state.code + ".";
+          mid.appendChild(nm); mid.appendChild(stt);
+          row.appendChild(av); row.appendChild(mid);
+          list.appendChild(row);
+        }
+      }
+
+      function renderResults(cmp) {
+        var resultsEl = document.getElementById("results");
+        resultsEl.innerHTML = "";
+        cmp.results.forEach(function (r) {
+          var card = document.createElement("article");
+          card.className = "rcard";
+          var head = document.createElement("div");
+          head.className = "qhead";
+          head.innerHTML = '<span class="qnum">' + r.n + '</span><h3></h3>';
+          head.querySelector("h3").textContent = r.q;
+          card.appendChild(head);
+          if (r.kind === "perfect") {
+            var pc = document.createElement("div");
+            pc.className = "perfect-card";
+            pc.innerHTML = '<div class="pc-label"><span>Coincidencia perfecta</span><span class="avatars"><span class="avatar me">Tú</span><span class="avatar partner">♥</span></span></div><div class="pc-answer"></div>' + heartsSvg;
+            pc.querySelector(".pc-answer").textContent = r.mine.join(" · ");
+            card.appendChild(pc);
+          } else {
+            [[("Tu respuesta"), r.mine, "me", "Tú"], [("La respuesta de " + cmp.partner), r.theirs, "partner", "♥"]].forEach(function (row) {
+              var div = document.createElement("div");
+              div.className = "ans-row";
+              var left = document.createElement("div");
+              var lab = document.createElement("div"); lab.className = "a-label"; lab.textContent = row[0];
+              var txt = document.createElement("div"); txt.className = "a-text"; txt.textContent = row[1].join(" · ");
+              left.appendChild(lab); left.appendChild(txt);
+              var av = document.createElement("span"); av.className = "avatar " + row[2]; av.textContent = row[3];
+              div.appendChild(left); div.appendChild(av);
+              card.appendChild(div);
+            });
+            if (r.kind === "partial") {
+              var badge = document.createElement("span");
+              badge.className = "partial-badge";
+              badge.textContent = "Coincidencia parcial";
+              card.appendChild(badge);
+              var note = document.createElement("p");
+              note.className = "shared-note";
+              note.textContent = "Coinciden en: " + r.shared.join(" · ");
+              card.appendChild(note);
+            }
+          }
+          resultsEl.appendChild(card);
+        });
+        document.getElementById("scoreNum").textContent = cmp.perfect;
+        document.getElementById("tagPerfect").textContent = cmp.perfect + (cmp.perfect === 1 ? " perfecta" : " perfectas");
+        document.getElementById("tagPartial").textContent = cmp.partial + (cmp.partial === 1 ? " parcial" : " parciales");
+        document.getElementById("tagNone").textContent = cmp.none + " sin coincidencia";
+        var st = document.getElementById("scoreText");
+        if (cmp.perfect >= 8) st.textContent = "coincidencias perfectas. Están en la misma sintonía.";
+        else if (cmp.perfect >= 5) st.textContent = "coincidencias perfectas. Se conocen muy bien.";
+        else if (cmp.perfect >= 3) st.textContent = "coincidencias perfectas. Y las diferencias también cuentan.";
+        else st.textContent = "coincidencias perfectas. Hoy tocó descubrirse de nuevo.";
+        show("resultsSection");
+      }
+    </script>
+  </body>
+</html>
