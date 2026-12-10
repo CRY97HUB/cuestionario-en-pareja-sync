@@ -320,6 +320,10 @@
           </div>
         </div>
         <div id="results"></div>
+        <div class="finish-zone">
+          <button class="btn" id="doneBtn">Terminar</button>
+          <p class="finish-note">Tu resultado se queda aquí hasta que pulses Terminar.</p>
+        </div>
       </section>
 
       <footer>Un cuestionario nuevo cada día. Las salas caducan a las 24 horas y nada queda guardado en ningún servidor después.</footer>
@@ -633,6 +637,7 @@
       }
 
       function renderResults(cmp) {
+        stopPolling(); // el resultado se queda en pantalla; nada lo quita solo
         var resultsEl = document.getElementById("results");
         resultsEl.innerHTML = "";
         cmp.results.forEach(function (r) {
@@ -685,6 +690,21 @@
         else st.textContent = "coincidencias perfectas. Hoy tocó descubrirse de nuevo.";
         show("resultsSection");
       }
+
+      /* ---------- Terminar: solo al pulsar el botón se sale del resultado ---------- */
+      document.getElementById("doneBtn").addEventListener("click", function () {
+        stopPolling();
+        localStorage.removeItem("cq-room");
+        localStorage.removeItem("cq-player");
+        localStorage.removeItem("cq-name");
+        state.code = null; state.playerId = null; state.answers = [];
+        document.getElementById("results").innerHTML = "";
+        document.getElementById("quiz").innerHTML = "";
+        document.getElementById("waitList").innerHTML = "";
+        document.getElementById("codeInput").value = "";
+        document.getElementById("roomMsg").textContent = "";
+        show("roomScreen");
+      });
     </script>
   </body>
 </html>
