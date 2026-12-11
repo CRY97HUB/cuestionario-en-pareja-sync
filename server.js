@@ -31,13 +31,51 @@ const PORT = process.env.PORT || 3000;
 const ROOM_TTL_MS = 24 * 60 * 60 * 1000; // 24 h: solo limpieza de salas abandonadas; la sala termina cuando los dos pulsan Terminar
 const DEPENDS = 16;
 
+/* ---------- Lotes de temas por año ----------
+ * Cada año lleva un lote nuevo de temas (365 en año común, 366
+ * en bisiesto), generado con tools/generar_lote.py y guardado en
+ * themes-<año>.js, en orden de día (posición N = día N del año).
+ * Si un año no tiene lote, se usa el banco base (themes.js) con
+ * su orden barajado por año. */
+const themesCache = new Map(); // año -> array de temas
+function daysInYear(year) {
+  return (year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0)) ? 366 : 365;
+}
+function themesForYear(year) {
+  if (themesCache.has(year)) return themesCache.get(year);
+  let list = THEMES;
+  try {
+    const batch = require("./themes-" + year + ".js");
+    if (Array.isArray(batch) && batch.length === daysInYear(year)) list = batch;
+  } catch (e) { /* sin lote para ese año: banco base */ }
+  themesCache.set(year, list);
+  return list;
+}
+function themeForRoom(room) {
+  const year = parseInt(room.date.slice(0, 4), 10);
+  return themesForYear(year)[room.themeIndex];
+}
+
 /* ---------- Día y tema (igual que la versión estática) ----------
  * Un tema por día, sin repetir dentro del año: cada año tiene su
  * propio orden barajado (semilla = el año), así el orden cambia de
  * un año a otro y ningún tema se repite hasta completar el ciclo
- * del banco. Con 30 temas el ciclo dura 30 días; para cubrir los
- * 365 días de un año sin repetir hacen falta 365 temas en el banco
- * (3.650 preguntas), que se irán añadiendo por lotes. */
+ * del banco. Cada año salen exactamente tantos temas como días
+ * tiene: 365 en año común y 366 en bisiesto (el banco tiene 369,
+ * así que sobran; el año toma los primeros 365 o 366 del orden
+ * barajado de ese año).
+ * El día es la hora de Cuba, con horario de verano mantenido
+ * este año (2026): Cuba no vuelve al horario de invierno, así
+ * que es UTC-4 todo el año. Por eso el desplazamiento es fijo
+ * (-4 h) y NO se usa Intl con America/Havana: la base de datos
+ * de zonas horarias del servidor y de Node todavía aplica la
+ * regla vieja (UTC-5 en invierno) y daría el día mal. Si Cuba
+ * cambia la regla otro año, hay que revisar este desplazamiento.
+ * El día no depende de la zona horaria del servidor: en Render
+ * el servidor está en UTC y el tema cambiaba a las 20:00 -04,
+ * mientras la cuenta atrás de la página usa la medianoche del
+ * teléfono. */
+const DAY_TZ_OFFSET_MS = -4 * 60 * 60 * 1000; // hora de Cuba en 2026 (verano mantenido)
 function seededShuffle(n, seed) {
   let s = seed >>> 0;
   const rnd = () => {
@@ -55,15 +93,18 @@ function seededShuffle(n, seed) {
   return a;
 }
 function todayInfo() {
-  const now = new Date();
-  const yyyy = now.getFullYear();
-  const mm = String(now.getMonth() + 1).padStart(2, "0");
-  const dd = String(now.getDate()).padStart(2, "0");
+  const shifted = new Date(Date.now() + DAY_TZ_OFFSET_MS);
+  const yyyy = shifted.getUTCFullYear();
+  const mm = String(shifted.getUTCMonth() + 1).padStart(2, "0");
+  const dd = String(shifted.getUTCDate()).padStart(2, "0");
   const dateStr = "" + yyyy + mm + dd;
-  const dayOfYear = Math.floor((Date.UTC(yyyy, now.getMonth(), now.getDate()) - Date.UTC(yyyy, 0, 1)) / 86400000);
-  const order = seededShuffle(THEMES.length, yyyy);
-  const themeIndex = order[dayOfYear % THEMES.length];
-  const theme = THEMES[themeIndex];
+  const dayOfYear = Math.floor((Date.UTC(yyyy, shifted.getUTCMonth(), shifted.getUTCDate()) - Date.UTC(yyyy, 0, 1)) / 86400000);
+  const list = themesForYear(yyyy);
+  // Con lote del año, la posición ya es el día; sin lote, orden barajado.
+  const themeIndex = list.length === daysInYear(yyyy)
+    ? dayOfYear
+    : seededShuffle(list.length, yyyy)[dayOfYear % list.length];
+  const theme = list[themeIndex];
   return { date: dateStr, themeIndex, theme };
 }
 
@@ -138,7 +179,7 @@ function roomState(room) {
     code: room.code,
     date: room.date,
     themeIndex: room.themeIndex,
-    themeName: THEMES[room.themeIndex].name,
+    themeName: themeForRoom(room).name,
     players: room.players.map((p) => ({ name: p.name, done: p.answers !== null })),
     bothDone: room.players.length === 2 && room.players.every((p) => p.answers !== null),
   };
@@ -166,7 +207,7 @@ function compareValues(a, b) {
 }
 
 function buildComparison(room, me) {
-  const theme = THEMES[room.themeIndex];
+  const theme = themeForRoom(room);
   const other = room.players.find((p) => p.id !== me.id);
   const counts = { perfect: 0, partial: 0, none: 0 };
   const results = theme.questions.map((item, qi) => {
@@ -245,7 +286,7 @@ app.post("/api/rooms/:code/join", (req, res) => {
   const playerId = makeId();
   room.players.push({ id: playerId, name, answers: null, themeIndex: null });
   clearFails(ip);
-  res.json({ code: room.code, playerId, date: room.date, themeName: THEMES[room.themeIndex].name });
+  res.json({ code: room.code, playerId, date: room.date, themeName: themeForRoom(room).name });
 });
 
 // Estado de la sala: quién ya respondió.
@@ -270,7 +311,7 @@ app.get("/api/rooms/:code/questions", (req, res) => {
   if (!room) return res.status(404).json({ error: "Esa sala no existe o ya caducó." });
   const me = room.players.find((p) => p.id === req.query.playerId);
   if (!me) return res.status(403).json({ error: "No perteneces a esta sala." });
-  const theme = THEMES[room.themeIndex];
+  const theme = themeForRoom(room);
   res.json({ code: room.code, date: room.date, themeIndex: room.themeIndex, themeName: theme.name, questions: theme.questions });
 });
 
