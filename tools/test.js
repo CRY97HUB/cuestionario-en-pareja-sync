@@ -156,6 +156,7 @@ async function playRoom(room, join, ansA, ansB, fns, state) {
   check("/api/health responde ok", health.ok === true && typeof health.uptimeSec === "number");
   const home = await raw("/");
   check("la página envía Content-Security-Policy", (home.headers.get("content-security-policy") || "").includes("default-src 'self'"));
+  check("la CSP permite compilar el WASM de libsodium", (home.headers.get("content-security-policy") || "").includes("'wasm-unsafe-eval'"));
   check("la página envía X-Content-Type-Options: nosniff", home.headers.get("x-content-type-options") === "nosniff");
   check("la página envía X-Frame-Options: DENY", home.headers.get("x-frame-options") === "DENY");
   const statsH = await raw("/api/stats");
