@@ -335,6 +335,9 @@
           <h2>Su racha</h2>
           <p class="streak-big" id="streakLine"></p>
           <div id="historyList"></div>
+          <div class="btn-row">
+            <button class="btn ghost" id="clearHistoryBtn">Borrar historial</button>
+          </div>
         </section>
       </div>
 
@@ -1382,6 +1385,31 @@
         });
         panel.classList.remove("hidden");
       }
+
+      /* Borrar el historial de este teléfono (racha y resultados).
+       * Dos toques para confirmar, sin diálogos del navegador:
+       * funciona igual en la web y dentro de la app. Solo borra
+       * lo de este teléfono; el de la pareja queda intacto. */
+      var clearHistoryArmed = false;
+      var clearHistoryTimer = null;
+      document.getElementById("clearHistoryBtn").addEventListener("click", function () {
+        var btn = document.getElementById("clearHistoryBtn");
+        if (!clearHistoryArmed) {
+          clearHistoryArmed = true;
+          btn.textContent = "¿Seguro? Toca de nuevo para borrar";
+          clearTimeout(clearHistoryTimer);
+          clearHistoryTimer = setTimeout(function () {
+            clearHistoryArmed = false;
+            btn.textContent = "Borrar historial";
+          }, 4000);
+          return;
+        }
+        clearTimeout(clearHistoryTimer);
+        clearHistoryArmed = false;
+        btn.textContent = "Borrar historial";
+        try { localStorage.removeItem("cq-history"); } catch (e) {}
+        renderStreak(); // sin historial, el panel desaparece
+      });
 
       // Pregunta destacada: la primera perfecta; si no hay, la
       // primera parcial; si no, la primera, para conversar.
