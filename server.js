@@ -243,6 +243,23 @@ app.post("/api/rooms/:code/answers", (req, res) => {
   res.json({ ok: true, ...roomState(room) });
 });
 
+// Retomar el lugar en la sala: { playerId } -> estado y datos del jugador.
+// Si el jugador sigue en la sala, vuelve a su mismo lugar sin crear
+// otro ni ocupar el de su pareja. Si ya salió (Terminar) o la sala
+// caducó, no hay lugar que retomar.
+app.post("/api/rooms/:code/resume", (req, res) => {
+  const room = getRoom(req.params.code);
+  if (!room) return res.status(404).json({ error: "Esa sala no existe o ya caducó." });
+  const me = room.players.find((p) => p.id === (req.body && req.body.playerId));
+  if (!me) return res.status(403).json({ error: "Ya no estás en esa sala. Únete de nuevo con el código." });
+  const st = roomState(room);
+  res.json({
+    code: st.code, playerId: me.id, name: me.name, date: st.date,
+    themeName: st.themeName, done: me.answers !== null,
+    players: st.players, bothDone: st.bothDone,
+  });
+});
+
 // Salir de la sala (botón Terminar): quita al jugador; si no queda
 // nadie, la sala se borra. La sala dura hasta que cada uno pulsa
 // Terminar; las 24 h solo limpian salas abandonadas sin terminar.
