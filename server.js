@@ -298,6 +298,14 @@ app.get("/api/stats", (req, res) => {
   });
 });
 
+// Salud del servicio (Fase 2, punto 12): Render puede comprobarlo
+// con healthCheckPath. No expone nada sensible: solo que el proceso
+// responde, cuánto lleva en marcha y cuántas salas hay activas
+// (dato que /api/stats ya muestra).
+app.get("/api/health", (req, res) => {
+  res.json({ ok: true, time: new Date().toISOString(), uptimeSec: Math.floor(process.uptime()), roomsActive: rooms.size });
+});
+
 // Tema y preguntas de hoy (las mismas para los dos teléfonos).
 app.get("/api/today", (req, res) => {
   const info = todayInfo();

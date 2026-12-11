@@ -109,9 +109,9 @@ module.exports = {
           "q": "¿Qué es lo que más les gusta de Nuestro jardín y plantas?",
           "o": [
             "La compañía",
-            "Un detalle",
+            "Un gesto",
             "El momento",
-            "Todo"
+            "Todo lo que vivimos"
           ]
         },
         {
@@ -154,8 +154,8 @@ module.exports = {
           "q": "¿Qué recuerdan con más cariño de Nuestro jardín y plantas?",
           "o": [
             "El primer momento",
-            "Todo",
-            "Un detalle",
+            "Cada recuerdo",
+            "Una sonrisa",
             "La risa"
           ]
         },
@@ -183,7 +183,7 @@ module.exports = {
             "La hora",
             "Nada, así está bien",
             "El lugar",
-            "Un detalle"
+            "La forma"
           ]
         },
         {
@@ -214,7 +214,7 @@ module.exports = {
           "o": [
             "El paisaje",
             "La calma",
-            "Todo",
+            "Todo el lugar",
             "La compañía"
           ]
         },
@@ -230,7 +230,7 @@ module.exports = {
         {
           "q": "¿Qué recuerdo quieren llevarse de Nuestras vacaciones en Toronto?",
           "o": [
-            "Todo",
+            "Cada instante",
             "Una foto",
             "Un momento",
             "Una anécdota"
@@ -248,7 +248,7 @@ module.exports = {
         {
           "q": "¿Qué les gustaría cambiar de Nuestras vacaciones en Toronto?",
           "o": [
-            "Un detalle",
+            "La forma",
             "Nada, así está bien",
             "El lugar",
             "La hora"
@@ -276,7 +276,7 @@ module.exports = {
           "q": "¿Qué momento de Nuestras vacaciones en Toronto atesoran más?",
           "o": [
             "El último",
-            "Todos",
+            "Cada uno",
             "Uno inesperado",
             "El primero"
           ]
@@ -287,7 +287,7 @@ module.exports = {
             "Todo lo posible",
             "Algo nuevo",
             "Otra forma",
-            "Un detalle"
+            "Un secreto"
           ]
         }
       ]
@@ -308,9 +308,9 @@ module.exports = {
           "q": "¿Qué es lo que más les gusta de Nuestro género musical favorito?",
           "o": [
             "El momento",
-            "Un detalle",
+            "Un gesto",
             "La compañía",
-            "Todo"
+            "Todo lo que vivimos"
           ]
         },
         {
@@ -371,7 +371,7 @@ module.exports = {
           "q": "¿Qué es lo mejor de Nuestro género musical favorito?",
           "o": [
             "Que nos une",
-            "Todo",
+            "Que no falta nada",
             "Que es nuestro",
             "Que nos gusta a los dos"
           ]
@@ -402,7 +402,7 @@ module.exports = {
         {
           "q": "¿Qué recuerdo quieren llevarse de Nuestras vacaciones en Praga?",
           "o": [
-            "Todo",
+            "Cada instante",
             "Una foto",
             "Un momento",
             "Una anécdota"
@@ -432,7 +432,7 @@ module.exports = {
             "La calma",
             "El paisaje",
             "La compañía",
-            "Todo"
+            "Todo el lugar"
           ]
         },
         {
@@ -448,7 +448,7 @@ module.exports = {
           "q": "¿Qué momento de Nuestras vacaciones en Praga atesoran más?",
           "o": [
             "Uno inesperado",
-            "Todos",
+            "Cada uno",
             "El primero",
             "El último"
           ]
@@ -463,12 +463,12 @@ module.exports = {
           ]
         },
         {
-          "q": "¿Qué les hace sonreír de Nuestras vacaciones en Praga?",
+          "q": "¿Qué les hacen sonreír de Nuestras vacaciones en Praga?",
           "o": [
             "La compañía",
             "El recuerdo",
-            "Un detalle",
-            "Todo"
+            "Una sorpresa",
+            "Todo lo que somos"
           ]
         },
         {
@@ -477,7 +477,7 @@ module.exports = {
             "Otra forma",
             "Todo lo posible",
             "Algo nuevo",
-            "Un detalle"
+            "Un secreto"
           ]
         }
       ]
@@ -489,9 +489,9 @@ module.exports = {
           "q": "¿Qué recuerdan con más cariño de Nuestras vacaciones en Managua?",
           "o": [
             "El primer momento",
-            "Un detalle",
+            "Una sonrisa",
             "La risa",
-            "Todo"
+            "Cada recuerdo"
           ]
         },
         {
@@ -516,7 +516,7 @@ module.exports = {
           "q": "¿Qué les gustaría cambiar de Nuestras vacaciones en Managua?",
           "o": [
             "Nada, así está bien",
-            "Un detalle",
+            "Un rincón",
             "El lugar",
             "Más tiempo allí"
           ]
@@ -525,7 +525,7 @@ module.exports = {
           "q": "¿Qué les gusta más de estar en Nuestras vacaciones en Managua?",
           "o": [
             "La calma",
-            "Todo",
+            "Todo el lugar",
             "El paisaje",
             "La compañía"
           ]
@@ -584,9 +584,9 @@ module.exports = {
           "q": "¿Qué recuerdan con más cariño de Nuestras llamadas?",
           "o": [
             "La risa",
-            "Todo",
+            "Cada recuerdo",
             "El primer momento",
-            "Un detalle"
+            "Una sonrisa"
           ]
         },
         {
@@ -611,7 +611,7 @@ module.exports = {
           "q": "¿Qué momento de Nuestras llamadas atesoran más?",
           "o": [
             "Uno inesperado",
-            "Todos",
+            "Cada uno",
             "El último",
             "El primero"
           ]
@@ -638,15 +638,15 @@ module.exports = {
           "q": "¿Qué recuerdo tienen de Nuestras llamadas?",
           "o": [
             "Uno divertido",
-            "Todos",
+            "Cada uno de ellos",
             "Uno especial",
             "El primero"
           ]
         },
         {
-          "q": "¿Qué les hace sentir Nuestras llamadas?",
+          "q": "¿Qué les hacen sentir Nuestras llamadas?",
           "o": [
-            "Todo",
+            "De todo, un poco",
             "Calma",
             "Alegría",
             "Cariño"
@@ -679,7 +679,7 @@ module.exports = {
           "q": "¿Qué recuerdo quieren llevarse de Nuestro cine?",
           "o": [
             "Un momento",
-            "Todo",
+            "Cada instante",
             "Una foto",
             "Una anécdota"
           ]
@@ -687,7 +687,7 @@ module.exports = {
         {
           "q": "¿Qué momento de Nuestro cine atesoran más?",
           "o": [
-            "Todos",
+            "Cada uno",
             "Uno inesperado",
             "El último",
             "El primero"
@@ -697,9 +697,9 @@ module.exports = {
           "q": "¿Qué es lo que más les gusta de Nuestro cine?",
           "o": [
             "El momento",
-            "Un detalle",
+            "Un gesto",
             "La compañía",
-            "Todo"
+            "Todo lo que vivimos"
           ]
         },
         {
@@ -715,7 +715,7 @@ module.exports = {
           "q": "¿Qué les gustaría cambiar de Nuestro cine?",
           "o": [
             "Nada, así está bien",
-            "Un detalle",
+            "Un rincón",
             "Más tiempo allí",
             "El lugar"
           ]
@@ -821,13 +821,13 @@ module.exports = {
             "Que nos une",
             "Que nos gusta a los dos",
             "Que es nuestro",
-            "Todo"
+            "Que es único"
           ]
         },
         {
           "q": "¿Qué es lo mejor de Nuestro equipo favorito?",
           "o": [
-            "Todo",
+            "Que no falta nada",
             "Que nos gusta a los dos",
             "Que es nuestro",
             "Que nos une"
@@ -837,7 +837,7 @@ module.exports = {
           "q": "¿Qué cambiarían de Nuestro equipo favorito?",
           "o": [
             "Nada",
-            "Un detalle",
+            "La forma",
             "El lugar",
             "La hora"
           ]
@@ -847,7 +847,7 @@ module.exports = {
           "o": [
             "Todo lo posible",
             "Otra forma",
-            "Un detalle",
+            "Un secreto",
             "Algo nuevo"
           ]
         },
@@ -868,7 +868,7 @@ module.exports = {
         {
           "q": "¿Qué les gusta más de estar en Nuestra oficina en casa?",
           "o": [
-            "Todo",
+            "Todo el lugar",
             "El paisaje",
             "La compañía",
             "La calma"
@@ -902,12 +902,12 @@ module.exports = {
           ]
         },
         {
-          "q": "¿Qué les gustaría cambiar de Nuestra oficina en casa?",
+          "q": "¿Qué canción les recuerda a Nuestra oficina en casa?",
           "o": [
-            "La hora",
-            "Un detalle",
-            "Nada, así está bien",
-            "El lugar"
+            "Una tranquila",
+            "Una alegre",
+            "Nuestra canción",
+            "La que suene"
           ]
         },
         {
@@ -922,28 +922,28 @@ module.exports = {
         {
           "q": "¿Qué les gustaría cambiar de Nuestra oficina en casa?",
           "o": [
-            "Un detalle",
+            "Un rincón",
             "Más tiempo allí",
             "El lugar",
             "Nada, así está bien"
           ]
         },
         {
-          "q": "¿Qué recuerdan con más cariño de Nuestra oficina en casa?",
+          "q": "¿Qué foto tomarían de Nuestra oficina en casa?",
           "o": [
-            "Un detalle",
-            "La risa",
-            "El primer momento",
-            "Todo"
+            "Una espontánea",
+            "Una del momento",
+            "Una juntos",
+            "La que sea, juntos"
           ]
         },
         {
-          "q": "¿Qué canción les recuerda a Nuestra oficina en casa?",
+          "q": "¿Qué recuerdan con más cariño de Nuestra oficina en casa?",
           "o": [
-            "Una alegre",
-            "Nuestra canción",
-            "Una tranquila",
-            "La que suene"
+            "Una sonrisa",
+            "El primer momento",
+            "La risa",
+            "Cada recuerdo"
           ]
         },
         {
@@ -965,7 +965,7 @@ module.exports = {
           "o": [
             "La hora",
             "El lugar",
-            "Un detalle",
+            "La forma",
             "Nada, así está bien"
           ]
         },
@@ -1008,10 +1008,10 @@ module.exports = {
         {
           "q": "¿Qué es lo que más les gusta de Nuestra pasión?",
           "o": [
-            "Un detalle",
+            "Un gesto",
             "El momento",
             "La compañía",
-            "Todo"
+            "Todo lo que vivimos"
           ]
         },
         {
@@ -1124,7 +1124,7 @@ module.exports = {
             "Las anécdotas",
             "Los errores",
             "Intentarlo",
-            "Todo"
+            "Lo que sale mal"
           ]
         },
         {
@@ -1133,7 +1133,7 @@ module.exports = {
             "La hora",
             "Nada, así está bien",
             "El lugar",
-            "Un detalle"
+            "La forma"
           ]
         },
         {
@@ -1165,7 +1165,7 @@ module.exports = {
             "El orden",
             "Nada",
             "La hora",
-            "Un detalle"
+            "La forma"
           ]
         },
         {
@@ -1173,26 +1173,26 @@ module.exports = {
           "o": [
             "Estar juntos",
             "El momento",
-            "Todo",
-            "Un detalle"
+            "La complicidad",
+            "Una mirada"
           ]
         },
         {
           "q": "¿Qué les gusta más de Decorar la casa juntos?",
           "o": [
-            "Un detalle",
-            "Todo",
+            "Un gesto",
+            "Todo lo que nos da",
             "Que es nuestro",
             "Que nos organiza"
           ]
         },
         {
-          "q": "¿Qué foto tomarían de Decorar la casa juntos?",
+          "q": "¿Qué canción les recuerda a Decorar la casa juntos?",
           "o": [
-            "Una espontánea",
-            "La que sea, juntos",
-            "Una del momento",
-            "Una juntos"
+            "Una alegre",
+            "La que suene",
+            "Una tranquila",
+            "Nuestra canción"
           ]
         },
         {
@@ -1201,24 +1201,24 @@ module.exports = {
             "Que nos une",
             "Que nos organiza",
             "Que es nuestro",
-            "Todo"
+            "Que nos hace bien"
           ]
         },
         {
-          "q": "¿Qué les hace sonreír de Decorar la casa juntos?",
+          "q": "¿Qué foto tomarían de Decorar la casa juntos?",
           "o": [
-            "La compañía",
-            "El recuerdo",
-            "Un detalle",
-            "Todo"
+            "Una del momento",
+            "Una juntos",
+            "Una espontánea",
+            "La que sea, juntos"
           ]
         },
         {
           "q": "¿Qué recuerdan con más cariño de Decorar la casa juntos?",
           "o": [
-            "Un detalle",
+            "Una sonrisa",
             "El primer momento",
-            "Todo",
+            "Cada recuerdo",
             "La risa"
           ]
         },
@@ -1237,7 +1237,7 @@ module.exports = {
             "Que nos une",
             "Que es nuestro",
             "Que nos organiza",
-            "Todo"
+            "Todo lo que compartimos"
           ]
         }
       ]
@@ -1276,7 +1276,7 @@ module.exports = {
           "q": "¿Qué momento de Nuestra ópera favorita atesoran más?",
           "o": [
             "El primero",
-            "Todos",
+            "Cada uno",
             "El último",
             "Uno inesperado"
           ]
@@ -1305,7 +1305,7 @@ module.exports = {
             "Que es nuestro",
             "Que nos gusta a los dos",
             "Que nos une",
-            "Todo"
+            "Que no falta nada"
           ]
         },
         {
@@ -1322,7 +1322,7 @@ module.exports = {
           "o": [
             "La hora",
             "El lugar",
-            "Un detalle",
+            "La forma",
             "Nada"
           ]
         },
@@ -1330,7 +1330,7 @@ module.exports = {
           "q": "¿Qué recuerdo tienen de Nuestra ópera favorita?",
           "o": [
             "Un día especial",
-            "Todos",
+            "Cada uno de ellos",
             "Un momento",
             "La primera vez"
           ]
@@ -1345,7 +1345,7 @@ module.exports = {
           "o": [
             "La hora",
             "Nada, así está bien",
-            "Un detalle",
+            "La forma",
             "El lugar"
           ]
         },
@@ -1359,7 +1359,7 @@ module.exports = {
           ]
         },
         {
-          "q": "¿Qué hacen si Nuestros sobrinos necesita ayuda?",
+          "q": "¿Qué hacen si Nuestros sobrinos necesitan ayuda?",
           "o": [
             "Lo resolvemos juntos",
             "Ayudamos",
@@ -1390,7 +1390,7 @@ module.exports = {
           "o": [
             "Que están ahí",
             "Que nos hacen reír",
-            "Todo",
+            "Que son familia",
             "Que nos quieren"
           ]
         },
@@ -1417,7 +1417,7 @@ module.exports = {
           "o": [
             "Un viaje",
             "Una fiesta",
-            "Todos",
+            "Cada uno de ellos",
             "Un día"
           ]
         },
@@ -1475,7 +1475,7 @@ module.exports = {
           "q": "¿Qué es lo mejor de Nuestro atardecer favorito?",
           "o": [
             "Que nos gusta a los dos",
-            "Todo",
+            "Que no falta nada",
             "Que nos une",
             "Que es nuestro"
           ]
@@ -1493,7 +1493,7 @@ module.exports = {
           "q": "¿Qué momento de Nuestro atardecer favorito atesoran más?",
           "o": [
             "El primero",
-            "Todos",
+            "Cada uno",
             "Uno inesperado",
             "El último"
           ]
@@ -1513,7 +1513,7 @@ module.exports = {
             "Que nos gusta a los dos",
             "Que nos une",
             "Que es nuestro",
-            "Todo"
+            "Que es único"
           ]
         },
         {
@@ -1522,7 +1522,7 @@ module.exports = {
             "La primera vez",
             "Un día especial",
             "Un momento",
-            "Todos"
+            "Cada uno de ellos"
           ]
         }
       ]
@@ -1534,7 +1534,7 @@ module.exports = {
           "q": "¿Qué les gustaría cambiar de Nuestro dormitorio?",
           "o": [
             "Más tiempo allí",
-            "Un detalle",
+            "Un rincón",
             "El lugar",
             "Nada, así está bien"
           ]
@@ -1561,7 +1561,7 @@ module.exports = {
           "q": "¿Qué momento de Nuestro dormitorio atesoran más?",
           "o": [
             "El primero",
-            "Todos",
+            "Cada uno",
             "Uno inesperado",
             "El último"
           ]
@@ -1589,7 +1589,7 @@ module.exports = {
           "o": [
             "La calma",
             "La compañía",
-            "Todo",
+            "Todo el lugar",
             "El paisaje"
           ]
         },
@@ -1606,7 +1606,7 @@ module.exports = {
           "q": "¿Qué recuerdo quieren llevarse de Nuestro dormitorio?",
           "o": [
             "Una foto",
-            "Todo",
+            "Cada instante",
             "Un momento",
             "Una anécdota"
           ]
@@ -1614,8 +1614,8 @@ module.exports = {
         {
           "q": "¿Qué es lo que más les gusta de Nuestro dormitorio?",
           "o": [
-            "Un detalle",
-            "Todo",
+            "Un gesto",
+            "Todo lo que vivimos",
             "El momento",
             "La compañía"
           ]
@@ -1653,10 +1653,10 @@ module.exports = {
           ]
         },
         {
-          "q": "¿Qué les hace sentir Nuestras videollamadas?",
+          "q": "¿Qué les hacen sentir Nuestras videollamadas?",
           "o": [
             "Alegría",
-            "Todo",
+            "De todo, un poco",
             "Cariño",
             "Calma"
           ]
@@ -1701,8 +1701,8 @@ module.exports = {
           "q": "¿Qué es lo que más les gusta de Nuestras videollamadas?",
           "o": [
             "La compañía",
-            "Todo",
-            "Un detalle",
+            "Todo lo que vivimos",
+            "Un gesto",
             "El momento"
           ]
         },
@@ -1712,7 +1712,7 @@ module.exports = {
             "La hora",
             "El lugar",
             "Nada, así está bien",
-            "Un detalle"
+            "La forma"
           ]
         }
       ]
@@ -1734,7 +1734,7 @@ module.exports = {
           "o": [
             "La hora",
             "Nada",
-            "Un detalle",
+            "La forma",
             "El lugar"
           ]
         },
@@ -1759,7 +1759,7 @@ module.exports = {
         {
           "q": "¿Qué tiene Nuestro actor favorito de especial?",
           "o": [
-            "Todo",
+            "Que es único",
             "Que es nuestro",
             "Que nos une",
             "Que nos gusta a los dos"
@@ -1768,17 +1768,17 @@ module.exports = {
         {
           "q": "¿Qué recuerdan con más cariño de Nuestro actor favorito?",
           "o": [
-            "Un detalle",
+            "Una sonrisa",
             "El primer momento",
-            "Todo",
+            "Cada recuerdo",
             "La risa"
           ]
         },
         {
           "q": "¿Qué es lo que más les gusta de Nuestro actor favorito?",
           "o": [
-            "Todo",
-            "Un detalle",
+            "Todo lo que vivimos",
+            "Un gesto",
             "La compañía",
             "El momento"
           ]
@@ -1797,7 +1797,7 @@ module.exports = {
           "o": [
             "Un momento",
             "La primera vez",
-            "Todos",
+            "Cada uno de ellos",
             "Un día especial"
           ]
         },
@@ -1838,14 +1838,14 @@ module.exports = {
           "o": [
             "El último",
             "El primero",
-            "Todos",
+            "Cada uno",
             "Uno inesperado"
           ]
         },
         {
           "q": "¿Qué les gustaría descubrir de Un fin de semana en un hotel juntos?",
           "o": [
-            "Un detalle",
+            "Un secreto",
             "Algo nuevo",
             "Todo lo posible",
             "Otra forma"
@@ -1874,7 +1874,7 @@ module.exports = {
           "o": [
             "Un momento",
             "Una anécdota",
-            "Todo",
+            "Cada instante",
             "Una foto"
           ]
         },
@@ -1916,7 +1916,7 @@ module.exports = {
             "El lugar",
             "Nada, así está bien",
             "La hora",
-            "Un detalle"
+            "La forma"
           ]
         },
         {
@@ -1943,7 +1943,7 @@ module.exports = {
             "Un momento",
             "Un año especial",
             "La primera vez",
-            "Todos"
+            "Cada uno de ellos"
           ]
         },
         {
@@ -2027,7 +2027,7 @@ module.exports = {
           "q": "¿Qué tiene Nuestro reguetón favorito de especial?",
           "o": [
             "Que nos gusta a los dos",
-            "Todo",
+            "Que es único",
             "Que es nuestro",
             "Que nos une"
           ]
@@ -2035,10 +2035,10 @@ module.exports = {
         {
           "q": "¿Qué es lo que más les gusta de Nuestro reguetón favorito?",
           "o": [
-            "Un detalle",
+            "Un gesto",
             "El momento",
             "La compañía",
-            "Todo"
+            "Todo lo que vivimos"
           ]
         },
         {
@@ -2047,7 +2047,7 @@ module.exports = {
             "Que nos une",
             "Que es nuestro",
             "Que nos gusta a los dos",
-            "Todo"
+            "Que no falta nada"
           ]
         },
         {
@@ -2105,7 +2105,7 @@ module.exports = {
           "o": [
             "Uno inesperado",
             "El último",
-            "Todos",
+            "Cada uno",
             "El primero"
           ]
         },
@@ -2114,7 +2114,7 @@ module.exports = {
           "o": [
             "Un momento",
             "La primera vez",
-            "Todos",
+            "Cada uno de ellos",
             "Un día especial"
           ]
         },
@@ -2131,17 +2131,17 @@ module.exports = {
           "q": "¿Qué cambiarían de Nuestros post-it?",
           "o": [
             "Nada",
-            "Un detalle",
+            "La forma",
             "La hora",
             "El lugar"
           ]
         },
         {
-          "q": "¿Qué tiene Nuestros post-it de especial?",
+          "q": "¿Qué tienen Nuestros post-it de especial?",
           "o": [
             "Que es nuestro",
             "Que nos une",
-            "Todo",
+            "Que es único",
             "Que nos gusta a los dos"
           ]
         },
@@ -2218,7 +2218,7 @@ module.exports = {
           "o": [
             "El último",
             "Uno inesperado",
-            "Todos",
+            "Cada uno",
             "El primero"
           ]
         },
@@ -2243,7 +2243,7 @@ module.exports = {
         {
           "q": "¿Qué les gustaría cambiar de Nuestro asado?",
           "o": [
-            "Un detalle",
+            "La forma",
             "La hora",
             "El lugar",
             "Nada, así está bien"
@@ -2282,7 +2282,7 @@ module.exports = {
             "El momento",
             "El sabor",
             "Compartirlo",
-            "Todo"
+            "Todo el plato"
           ]
         }
       ]
@@ -2340,7 +2340,7 @@ module.exports = {
           "o": [
             "El lugar",
             "Nada, así está bien",
-            "Un detalle",
+            "La forma",
             "La hora"
           ]
         },
@@ -2367,8 +2367,8 @@ module.exports = {
           "o": [
             "El recuerdo",
             "La compañía",
-            "Un detalle",
-            "Todo"
+            "Una sorpresa",
+            "Todo lo que somos"
           ]
         },
         {
@@ -2390,24 +2390,24 @@ module.exports = {
           "o": [
             "El primer momento",
             "La risa",
-            "Un detalle",
-            "Todo"
+            "Una sonrisa",
+            "Cada recuerdo"
           ]
         },
         {
-          "q": "¿Qué les hace sentir Nuestros apodos?",
+          "q": "¿Qué les hacen sentir Nuestros apodos?",
           "o": [
             "Calma",
             "Cariño",
             "Alegría",
-            "Todo"
+            "De todo, un poco"
           ]
         },
         {
           "q": "¿Qué recuerdo tienen de Nuestros apodos?",
           "o": [
             "Uno especial",
-            "Todos",
+            "Cada uno de ellos",
             "El primero",
             "Uno divertido"
           ]
@@ -2449,12 +2449,12 @@ module.exports = {
           ]
         },
         {
-          "q": "¿Qué les hace sonreír de Nuestros apodos?",
+          "q": "¿Qué les hacen sonreír de Nuestros apodos?",
           "o": [
             "La compañía",
-            "Todo",
+            "Todo lo que somos",
             "El recuerdo",
-            "Un detalle"
+            "Una sorpresa"
           ]
         },
         {
@@ -2483,9 +2483,9 @@ module.exports = {
         {
           "q": "¿Qué es lo que más les gusta de Nuestra música para dormir?",
           "o": [
-            "Un detalle",
+            "Un gesto",
             "El momento",
-            "Todo",
+            "Todo lo que vivimos",
             "La compañía"
           ]
         },
@@ -2538,7 +2538,7 @@ module.exports = {
           "q": "¿Qué es lo que más les gusta de Nuestra música para dormir en pareja?",
           "o": [
             "Que es nuestro",
-            "Todo",
+            "Todo lo que compartimos",
             "Que nos une",
             "Que nos organiza"
           ]
@@ -2556,9 +2556,9 @@ module.exports = {
           "q": "¿Qué les hace sonreír de Nuestra música para dormir?",
           "o": [
             "El momento",
-            "Un detalle",
+            "Una mirada",
             "Estar juntos",
-            "Todo"
+            "La complicidad"
           ]
         },
         {
@@ -2567,7 +2567,7 @@ module.exports = {
             "Que es nuestro",
             "Que nos organiza",
             "Que nos une",
-            "Todo"
+            "Que nos hace bien"
           ]
         }
       ]
@@ -2599,7 +2599,7 @@ module.exports = {
             "La primera vez",
             "Un día especial",
             "Un momento",
-            "Todos"
+            "Cada uno de ellos"
           ]
         },
         {
@@ -2634,7 +2634,7 @@ module.exports = {
           "o": [
             "Que es nuestro",
             "Que nos une",
-            "Todo",
+            "Que es único",
             "Que nos gusta a los dos"
           ]
         },
@@ -2653,14 +2653,14 @@ module.exports = {
             "Nada",
             "La hora",
             "El lugar",
-            "Un detalle"
+            "La forma"
           ]
         },
         {
           "q": "¿Qué les hace sonreír de Nuestro emoji favorito?",
           "o": [
-            "Un detalle",
-            "Todo",
+            "Una sorpresa",
+            "Todo lo que somos",
             "El recuerdo",
             "La compañía"
           ]
@@ -2674,7 +2674,7 @@ module.exports = {
           "q": "¿Qué les gustaría de Nuestra luna de miel en Barcelona?",
           "o": [
             "Que sea bonito",
-            "Todo",
+            "Que sea como soñamos",
             "Que lo vivamos juntos",
             "Que se cumpla"
           ]
@@ -2766,12 +2766,12 @@ module.exports = {
       "name": "Nuestras profesiones",
       "questions": [
         {
-          "q": "¿Qué les hace sonreír de Nuestras profesiones?",
+          "q": "¿Qué recuerdan con más cariño de Nuestras profesiones?",
           "o": [
-            "El recuerdo",
-            "La compañía",
-            "Todo",
-            "Un detalle"
+            "El primer momento",
+            "La risa",
+            "Cada recuerdo",
+            "Una sonrisa"
           ]
         },
         {
@@ -2786,7 +2786,7 @@ module.exports = {
         {
           "q": "¿Qué les gustaría cambiar de Nuestras profesiones?",
           "o": [
-            "Un detalle",
+            "La forma",
             "Nada",
             "El orden",
             "La hora"
@@ -2795,7 +2795,7 @@ module.exports = {
         {
           "q": "¿Qué momento de Nuestras profesiones atesoran más?",
           "o": [
-            "Todos",
+            "Cada uno",
             "El primero",
             "El último",
             "Uno inesperado"
@@ -2805,7 +2805,7 @@ module.exports = {
           "q": "¿Qué es lo mejor de Nuestras profesiones en su día a día?",
           "o": [
             "Que nos une",
-            "Todo",
+            "Que nos hace bien",
             "Que es nuestro",
             "Que nos organiza"
           ]
@@ -2823,31 +2823,31 @@ module.exports = {
           "q": "¿Qué es lo que más les gusta de Nuestras profesiones en pareja?",
           "o": [
             "Que nos organiza",
-            "Todo",
+            "Todo lo que compartimos",
             "Que es nuestro",
             "Que nos une"
           ]
         },
         {
-          "q": "¿Qué les hace sonreír de Nuestras profesiones?",
+          "q": "¿Qué les hacen sonreír de Nuestras profesiones?",
           "o": [
             "El momento",
             "Estar juntos",
-            "Un detalle",
-            "Todo"
+            "Una mirada",
+            "La complicidad"
           ]
         },
         {
           "q": "¿Qué les gusta más de Nuestras profesiones?",
           "o": [
-            "Todo",
+            "Todo lo que nos da",
             "Que nos organiza",
             "Que es nuestro",
-            "Un detalle"
+            "Un gesto"
           ]
         },
         {
-          "q": "¿Qué hacen si Nuestras profesiones no sale como esperaban?",
+          "q": "¿Qué hacen si Nuestras profesiones no salen como esperaban?",
           "o": [
             "Lo intentamos de nuevo",
             "Improvisamos",
@@ -2861,27 +2861,27 @@ module.exports = {
       "name": "Nuestros ahorros",
       "questions": [
         {
-          "q": "¿Qué les hace sonreír de Nuestros ahorros?",
+          "q": "¿Qué tradición crearían con Nuestros ahorros?",
           "o": [
-            "La compañía",
-            "Un detalle",
-            "Todo",
-            "El recuerdo"
+            "Hacerlo cada año",
+            "Un día fijo",
+            "Una foto siempre",
+            "Un ritual pequeño"
           ]
         },
         {
-          "q": "¿Qué les hace sonreír de Nuestros ahorros?",
+          "q": "¿Qué les hacen sonreír de Nuestros ahorros?",
           "o": [
-            "Todo",
-            "Un detalle",
+            "La complicidad",
+            "Una mirada",
             "El momento",
             "Estar juntos"
           ]
         },
         {
-          "q": "¿Qué les recuerda Nuestros ahorros?",
+          "q": "¿Qué les recuerdan Nuestros ahorros?",
           "o": [
-            "Todo",
+            "Todo lo bueno",
             "La calma",
             "Un buen momento",
             "Nuestra casa"
@@ -2891,7 +2891,7 @@ module.exports = {
           "q": "¿Qué es lo que más les gusta de Nuestros ahorros en pareja?",
           "o": [
             "Que nos une",
-            "Todo",
+            "Todo lo que compartimos",
             "Que nos organiza",
             "Que es nuestro"
           ]
@@ -2902,7 +2902,7 @@ module.exports = {
             "Que nos organiza",
             "Que nos une",
             "Que es nuestro",
-            "Todo"
+            "Que nos hace bien"
           ]
         },
         {
@@ -2910,7 +2910,7 @@ module.exports = {
           "o": [
             "El orden",
             "La hora",
-            "Un detalle",
+            "La forma",
             "Nada"
           ]
         },
@@ -2924,16 +2924,16 @@ module.exports = {
           ]
         },
         {
-          "q": "¿Qué tradición crearían con Nuestros ahorros?",
+          "q": "Si pasaran un día entero de Nuestros ahorros, ¿qué harían primero?",
           "o": [
-            "Una foto siempre",
-            "Un día fijo",
-            "Hacerlo cada año",
-            "Un ritual pequeño"
+            "Hacerlo con calma",
+            "Reírnos",
+            "Tomar fotos",
+            "Disfrutarlo"
           ]
         },
         {
-          "q": "¿Qué hacen si Nuestros ahorros no sale como esperaban?",
+          "q": "¿Qué hacen si Nuestros ahorros no salen como esperaban?",
           "o": [
             "Lo intentamos de nuevo",
             "Improvisamos",
