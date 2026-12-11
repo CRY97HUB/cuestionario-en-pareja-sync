@@ -753,10 +753,13 @@
         return location.origin + location.pathname + "?room=" + encodeURIComponent(code);
       }
 
+      var createInFlight = false;
       document.getElementById("createBtn").addEventListener("click", async function () {
+        if (createInFlight) return;
         var name = document.getElementById("nameInput").value.trim();
         if (!name) { setRoomMsg("Escribe tu nombre primero."); return; }
         setRoomMsg("");
+        createInFlight = true;
         try {
           // El cifrado se comprueba antes de crear la sala: si no
           // carga, no se crea ninguna sala huérfana en el servidor.
@@ -775,9 +778,12 @@
           document.getElementById("waBtn").href = "https://wa.me/?text=" + encodeURIComponent(msg);
           show("shareScreen");
         } catch (e) { setRoomMsg(e.message); }
+        createInFlight = false;
       });
 
+      var joinInFlight = false;
       document.getElementById("joinBtn").addEventListener("click", async function () {
+        if (joinInFlight) return;
         var name = document.getElementById("nameInput").value.trim();
         // El código es sensible a mayúsculas y minúsculas: no se toca.
         var code = document.getElementById("codeInput").value.trim();
@@ -785,16 +791,23 @@
         if (!code) { setRoomMsg("Escribe el código de la sala."); return; }
         if (code.length !== 8) { setRoomMsg("El código tiene 8 caracteres."); return; }
         setRoomMsg("");
-        // El cifrado se comprueba antes de entrar a la sala.
-        try { await ensureSodium(); } catch (e) { setRoomMsg(e.message); return; }
-        // Si ya tengo un lugar guardado en esta sala, lo retomo en vez de crear otro.
-        if (localStorage.getItem("cq-room") === code && localStorage.getItem("cq-player")) {
-          if (await resumeSession()) return;
-        }
+        joinInFlight = true;
         try {
+          // El cifrado se comprueba antes de entrar a la sala.
+          await ensureSodium();
+          // Si ya tengo un lugar guardado en esta sala, lo retomo en vez de crear otro.
+          if (localStorage.getItem("cq-room") === code && localStorage.getItem("cq-player")) {
+            if (await resumeSession()) return;
+          }
+          var body = { name: name };
+          // Si este teléfono ya entró a esta sala, su playerId le
+          // devuelve su mismo lugar aunque la sala esté llena.
+          if (localStorage.getItem("cq-room") === code && localStorage.getItem("cq-player")) {
+            body.playerId = localStorage.getItem("cq-player");
+          }
           const r = await api("/api/rooms/" + encodeURIComponent(code) + "/join", {
             method: "POST", headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ name: name })
+            body: JSON.stringify(body)
           });
           state.code = r.code; state.playerId = r.playerId; state.myName = name;
           await ensureRoomKey(r.code, r.salt);
@@ -806,8 +819,10 @@
           // página; con eso, reintentar ya funciona.
           if (/no existe o ya caducó/.test(e.message)) {
             setRoomMsg(e.message + " Si el código es correcto, pide a tu pareja que abra la página y vuelve a intentarlo en un momento.");
+          } else if (/ya tiene dos personas/.test(e.message)) {
+            setRoomMsg("Esa sala ya tiene dos personas. Si ya habías entrado desde este teléfono, recarga la página para retomar tu lugar. Si no, pide a tu pareja que cree una sala nueva.");
           } else setRoomMsg(e.message);
-        }
+        } finally { joinInFlight = false; }
       });
 
       /* ---------- Retomar la sala si se cerró la pestaña ----------
