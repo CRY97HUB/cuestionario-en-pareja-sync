@@ -359,6 +359,13 @@ async function playRoom(room, join, ansA, ansB, fns, state) {
   const yesterday = await post("/api/rooms/AyerSala/restore", { playerId: "player-dddd-4444", name: "Alex", salt: savedSalt, date: "20261231", themeIndex: 20 });
   creates++; alive++;
   check("sala de ayer se puede recuperar (cruce de medianoche)", yesterday.themeName === "Nuestro Año Nuevo" && yesterday.restored === true, yesterday.themeName);
+  const rejoin = await post("/api/rooms/" + encodeURIComponent(savedCode) + "/join", { name: "Alex", playerId: "player-aaaa-1111" });
+  check("volver a unirse con su playerId devuelve su lugar", rejoin.playerId === "player-aaaa-1111" && rejoin.salt === savedSalt);
+  const rejoinBad = await raw("/api/rooms/" + encodeURIComponent(savedCode) + "/join", {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ name: "Eve", playerId: "player-zzzz-9999" }),
+  });
+  check("unirse a sala llena con otro playerId: 409", rejoinBad.status === 409, "HTTP " + rejoinBad.status);
 
   console.log("== Contadores de uso ==");
   const stats = await api("/api/stats");
