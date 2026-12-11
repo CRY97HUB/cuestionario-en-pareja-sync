@@ -226,7 +226,7 @@ function buildComparison(room, me) {
 // Tema y preguntas de hoy (las mismas para los dos teléfonos).
 app.get("/api/today", (req, res) => {
   const info = todayInfo();
-  if (!info) return res.status(503).json({ error: "Hoy no hay cuestionario." });
+  if (!info) return res.status(503).json({ error: "Hoy no hay cuestionario. El nuevo tema se activará a medianoche." });
   const { date, themeIndex, theme } = info;
   res.json({ date, themeIndex, themeName: theme.name, questions: theme.questions });
 });
@@ -236,7 +236,7 @@ app.post("/api/rooms", (req, res) => {
   const name = String((req.body && req.body.name) || "").trim().slice(0, 30);
   if (!name) return res.status(400).json({ error: "Escribe tu nombre para crear la sala." });
   const info = todayInfo();
-  if (!info) return res.status(503).json({ error: "Hoy no hay cuestionario." });
+  if (!info) return res.status(503).json({ error: "Hoy no hay cuestionario. El nuevo tema se activará a medianoche." });
   const { date, themeIndex, theme } = info;
   let code = makeCode();
   while (rooms.has(code)) code = makeCode();
