@@ -242,6 +242,7 @@
             <li><span class="step-n">1</span><p><strong>Uno crea la sala</strong> y comparte el código o el enlace con su pareja.</p></li>
             <li><span class="step-n">2</span><p><strong>Cada quien responde</strong> en su teléfono: 1 o 2 respuestas por pregunta, o <strong>Depende</strong>.</p></li>
             <li><span class="step-n">3</span><p><strong>La comparación aparece sola</strong> en cuanto los dos terminan. Sin pegar códigos.</p></li>
+            <li><span class="step-n">4</span><p><strong>Si se te cierra la pestaña</strong>, vuelve a entrar con el código y retomas tu lugar, no el de tu pareja.</p></li>
           </ol>
         </div>
 
@@ -424,6 +425,10 @@
         if (!name) { setRoomMsg("Escribe tu nombre primero."); return; }
         if (!code) { setRoomMsg("Escribe el código de la sala."); return; }
         setRoomMsg("");
+        // Si ya tengo un lugar guardado en esta sala, lo retomo en vez de crear otro.
+        if (localStorage.getItem("cq-room") === code && localStorage.getItem("cq-player")) {
+          if (await resumeSession()) return;
+        }
         try {
           const r = await api("/api/rooms/" + encodeURIComponent(code) + "/join", {
             method: "POST", headers: { "Content-Type": "application/json" },
@@ -436,6 +441,44 @@
           startQuiz();
         } catch (e) { setRoomMsg(e.message); }
       });
+
+      /* ---------- Retomar la sala si se cerró la pestaña ----------
+       * Si el teléfono guardó la sala, el jugador vuelve a su mismo
+       * lugar: a responder si no terminó, a esperar si ya respondió,
+       * o al resultado si los dos terminaron. Nunca crea otro jugador
+       * ni ocupa el lugar de la pareja. */
+      async function resumeSession() {
+        var code = localStorage.getItem("cq-room");
+        var playerId = localStorage.getItem("cq-player");
+        var name = localStorage.getItem("cq-name");
+        if (!code || !playerId || !name) return false;
+        try {
+          const r = await api("/api/rooms/" + encodeURIComponent(code) + "/resume", {
+            method: "POST", headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ playerId: playerId })
+          });
+          state.code = r.code; state.playerId = r.playerId; state.myName = r.name;
+          if (r.bothDone) {
+            const cmp = await api("/api/rooms/" + encodeURIComponent(state.code) + "/compare?playerId=" + encodeURIComponent(state.playerId));
+            renderResults(cmp);
+          } else if (r.done) {
+            show("waitScreen");
+            renderWait({ players: r.players });
+            startPolling();
+          } else {
+            startQuiz();
+          }
+          return true;
+        } catch (e) {
+          localStorage.removeItem("cq-room");
+          localStorage.removeItem("cq-player");
+          localStorage.removeItem("cq-name");
+          return false;
+        }
+      }
+
+      // Al abrir la página, retomar la sala guardada si todavía existe.
+      resumeSession();
 
       document.getElementById("copyCodeBtn").addEventListener("click", function () {
         var msg = document.getElementById("copyMsg");
