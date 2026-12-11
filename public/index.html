@@ -220,9 +220,43 @@
       }
       .shared-note { color: var(--warn); font-weight: 700; font-size: .92rem; margin-top: 8px; }
       footer { margin-top: 40px; text-align: center; color: var(--faint); font-size: .88rem; font-weight: 600; }
+
+      /* ---------- Tarjeta de medianoche (sin tema hoy) ----------
+       * Cubre toda la página y difumina lo que queda detrás; a
+       * medianoche, cuando ya hay tema nuevo, desaparece sola y la
+       * página queda utilizable. */
+      .midnight-overlay {
+        position: fixed; inset: 0; z-index: 50;
+        display: flex; align-items: center; justify-content: center;
+        padding: 20px;
+        background: rgba(18, 14, 31, .55);
+        backdrop-filter: blur(12px);
+        -webkit-backdrop-filter: blur(12px);
+      }
+      .midnight-card {
+        background: var(--card); border: 1px solid var(--line); border-radius: var(--radius);
+        padding: 28px 24px; max-width: 420px; width: 100%; text-align: center;
+        box-shadow: 0 24px 60px rgba(0, 0, 0, .5);
+      }
+      .midnight-card h2 { font-size: 1.5rem; margin-bottom: 10px; }
+      .midnight-card p { color: var(--muted); margin: 0 0 16px; }
+      .midnight-label { color: var(--faint); font-size: .85rem; font-weight: 800; text-transform: uppercase; letter-spacing: .12em; margin: 0 0 4px; }
+      .midnight-countdown {
+        color: var(--lav); font-family: "Baloo 2", sans-serif; font-weight: 800;
+        font-size: clamp(2rem, 10vw, 2.6rem); font-variant-numeric: tabular-nums; margin: 0;
+      }
     </style>
   </head>
   <body>
+    <!-- Tarjeta de medianoche: solo se muestra cuando hoy no hay tema. -->
+    <div id="midnightOverlay" class="midnight-overlay hidden" role="dialog" aria-live="polite">
+      <div class="midnight-card">
+        <h2>El nuevo tema se activará a medianoche</h2>
+        <p>Hoy no hay cuestionario. Vuelve a medianoche, cuando se active el nuevo tema.</p>
+        <p class="midnight-label">Próximo cuestionario en</p>
+        <p class="midnight-countdown" id="midnightCountdown">--:--:--</p>
+      </div>
+    </div>
     <div class="wrap">
       <header class="day-head">
         <div class="day-meta">
@@ -344,13 +378,41 @@
       var DIAS = ["domingo","lunes","martes","miércoles","jueves","viernes","sábado"];
       document.getElementById("dateChip").textContent =
         DIAS[now.getDay()] + " " + now.getDate() + " de " + MESES[now.getMonth()];
+      /* ---------- Tarjeta de medianoche ----------
+       * Cuando hoy no hay tema, la tarjeta cubre la página y difumina
+       * lo que queda detrás. A medianoche desaparece sola: el cambio
+       * de día se detecta en la cuenta atrás, al volver a la pestaña
+       * y con un reintento cada 30 s, por si el teléfono estaba dormido. */
+      var noThemeToday = false;
+      var lastDay = now.getDate();
+      function showMidnightOverlay() {
+        document.getElementById("midnightOverlay").classList.remove("hidden");
+      }
+      function hideMidnightOverlay() {
+        document.getElementById("midnightOverlay").classList.add("hidden");
+        document.getElementById("roomMsg").textContent = "";
+        noThemeToday = false;
+      }
+      function retryToday() {
+        loadToday().then(hideMidnightOverlay).catch(function () {});
+      }
+      document.addEventListener("visibilitychange", function () {
+        if (!document.hidden && noThemeToday) retryToday();
+      });
+      setInterval(function () { if (noThemeToday) retryToday(); }, 30000);
       function tickCountdown() {
         var t = new Date();
+        if (t.getDate() !== lastDay) {
+          lastDay = t.getDate();
+          if (noThemeToday) retryToday();
+        }
         var next = new Date(t.getFullYear(), t.getMonth(), t.getDate() + 1, 0, 0, 0);
         var diff = Math.max(0, next - t);
         var h = Math.floor(diff / 3600000), m = Math.floor(diff % 3600000 / 60000), s = Math.floor(diff % 60000 / 1000);
-        document.getElementById("countdown").textContent =
-          String(h).padStart(2, "0") + ":" + String(m).padStart(2, "0") + ":" + String(s).padStart(2, "0");
+        var text = String(h).padStart(2, "0") + ":" + String(m).padStart(2, "0") + ":" + String(s).padStart(2, "0");
+        document.getElementById("countdown").textContent = text;
+        var cardCd = document.getElementById("midnightCountdown");
+        if (cardCd) cardCd.textContent = text;
       }
       tickCountdown();
       setInterval(tickCountdown, 1000);
@@ -387,9 +449,13 @@
         // conexión, así que se avisa en tono normal y se dice cuándo
         // llega el nuevo tema: a medianoche.
         if (e.message.indexOf("Hoy no hay cuestionario") === 0) {
+          noThemeToday = true;
           document.getElementById("themeName").textContent = "Próximo tema a medianoche";
           document.getElementById("roomMsg").textContent = e.message;
           document.getElementById("roomMsg").className = "msg";
+          // La tarjeta cubre la página hasta medianoche, salvo que haya
+          // una sala guardada que retomar: la sala de ayer sigue viva 24 h.
+          if (!localStorage.getItem("cq-room")) showMidnightOverlay();
         } else {
           document.getElementById("roomMsg").textContent = "No se pudo cargar el cuestionario: " + e.message;
           document.getElementById("roomMsg").className = "msg err";
@@ -486,6 +552,9 @@
           localStorage.removeItem("cq-room");
           localStorage.removeItem("cq-player");
           localStorage.removeItem("cq-name");
+          // La sala guardada ya no existe: si hoy tampoco hay tema,
+          // la tarjeta de medianoche cubre la página hasta medianoche.
+          if (noThemeToday) showMidnightOverlay();
           return false;
         }
       }
