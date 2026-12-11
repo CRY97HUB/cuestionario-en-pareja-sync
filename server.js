@@ -38,6 +38,34 @@ const crypto = require("crypto");
 
 const app = express();
 app.set("trust proxy", 1); // en Render la IP real llega por X-Forwarded-For
+
+/* ---------- Cabeceras de seguridad (Fase 1, punto 4) ----------
+ * Sin dependencias nuevas: se ponen a mano y antes que las rutas
+ * y los archivos estáticos, así cubren también a libsodium.js.
+ * La CSP admite 'unsafe-inline' porque la página usa un <script>
+ * y un <style> en línea; aun así impide cargar guiones, estilos,
+ * fuentes o datos de otros orígenes que no sean Google Fonts. */
+app.use((req, res, next) => {
+  res.setHeader("X-Content-Type-Options", "nosniff");
+  res.setHeader("X-Frame-Options", "DENY");
+  res.setHeader("Referrer-Policy", "no-referrer");
+  res.setHeader("Permissions-Policy", "camera=(), microphone=(), geolocation=()");
+  res.setHeader("Strict-Transport-Security", "max-age=31536000");
+  res.setHeader(
+    "Content-Security-Policy",
+    "default-src 'self'; " +
+    "script-src 'self' 'unsafe-inline'; " +
+    "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; " +
+    "font-src 'self' https://fonts.gstatic.com; " +
+    "img-src 'self' data:; " +
+    "connect-src 'self'; " +
+    "frame-ancestors 'none'; " +
+    "base-uri 'self'; " +
+    "form-action 'self'"
+  );
+  next();
+});
+
 app.use(express.json({ limit: "64kb" }));
 app.use(express.static(path.join(__dirname, "public")));
 
@@ -181,6 +209,9 @@ setInterval(() => {
   for (const [ip, rec] of failsByIp) {
     if (rec.blockedUntil && now >= rec.blockedUntil) failsByIp.delete(ip);
   }
+  for (const [key, rec] of rateByIp) {
+    if (now >= rec.resetAt) rateByIp.delete(key);
+  }
 }, 10 * 60 * 1000);
 
 /* ---------- Límite de intentos (máximo 3 fallos) ----------
@@ -211,6 +242,33 @@ function recordFail(ip) {
 }
 function clearFails(ip) {
   failsByIp.delete(ip);
+}
+
+/* ---------- Límite de peticiones por IP (Fase 1, punto 3) ----------
+ * El límite de 3 fallos ya protege unirse y consultar una sala.
+ * Crear salas y enviar respuestas casi nunca fallan, así que aquí
+ * el límite es de volumen: como mucho 10 salas creadas y 20 envíos
+ * de respuestas por IP y hora. Para una pareja (una sala al día,
+ * dos envíos, algún reintento si falla la red) sobra; para un
+ * robot que quiera llenar la memoria o inundar el servidor, no.
+ * Al superarlo se responde 429. Como todo, vive en memoria y se
+ * borra al reiniciar el servicio. */
+const RATE_LIMITS = {
+  createRoom: { max: 10, windowMs: 60 * 60 * 1000 },
+  sendAnswers: { max: 20, windowMs: 60 * 60 * 1000 },
+};
+const rateByIp = new Map(); // "ip:clave" -> { count, resetAt }
+function rateLimited(ip, key) {
+  const cfg = RATE_LIMITS[key];
+  const now = Date.now();
+  const mapKey = ip + ":" + key;
+  let rec = rateByIp.get(mapKey);
+  if (!rec || now >= rec.resetAt) {
+    rec = { count: 0, resetAt: now + cfg.windowMs };
+    rateByIp.set(mapKey, rec);
+  }
+  rec.count += 1;
+  return rec.count > cfg.max;
 }
 
 function roomState(room) {
@@ -250,6 +308,9 @@ app.get("/api/today", (req, res) => {
 
 // Crear sala: { name } -> { code, playerId, date, themeName }
 app.post("/api/rooms", (req, res) => {
+  if (rateLimited(clientIp(req), "createRoom")) {
+    return res.status(429).json({ error: "Demasiados intentos. Espera un rato antes de crear otra sala." });
+  }
   const name = String((req.body && req.body.name) || "").trim().slice(0, 30);
   if (!name) return res.status(400).json({ error: "Escribe tu nombre para crear la sala." });
   const info = todayInfo();
@@ -335,6 +396,9 @@ app.get("/api/rooms/:code/questions", (req, res) => {
 // sala; si no coincide, las respuestas no son del tema en cuestión
 // y se rechazan.
 app.post("/api/rooms/:code/answers", (req, res) => {
+  if (rateLimited(clientIp(req), "sendAnswers")) {
+    return res.status(429).json({ error: "Demasiados intentos. Espera un rato antes de volver a enviar." });
+  }
   const room = getRoom(req.params.code);
   if (!room) return res.status(404).json({ error: "Esa sala no existe o ya caducó." });
   const player = room.players.find((p) => p.id === (req.body && req.body.playerId));
