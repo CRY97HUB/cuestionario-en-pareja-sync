@@ -13,6 +13,15 @@ El APK listo para instalar está en las *Releases* de este repositorio.
 Android avisará de que viene de fuera de Play Store; es normal en una
 app instalada a mano.
 
+## Actualizaciones diferenciales
+
+Desde la 1.1 la app se actualiza sola: al abrirse consulta
+`update.json` en la última Release y, si hay versión nueva, descarga
+solo el parche diferencial (`.delta`, formato ENP1: trozos copiados
+del APK instalado más los bytes que cambiaron), reconstruye el APK
+nuevo byte a byte, lo verifica por SHA-256 y pide instalarlo. Si el
+parche no aplica, cae a la descarga completa.
+
 ## Compilar
 
 Sin Gradle: se compila con las herramientas del Android SDK
