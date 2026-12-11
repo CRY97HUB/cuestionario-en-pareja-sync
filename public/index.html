@@ -4,7 +4,10 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="color-scheme" content="dark" />
-    <link rel="icon" href="data:," />
+    <meta name="theme-color" content="#120e1f" />
+    <link rel="icon" href="icon-192.png" />
+    <link rel="apple-touch-icon" href="icon-192.png" />
+    <link rel="manifest" href="manifest.json" />
     <title>Cuestionario en pareja · Sala sincronizada</title>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -322,6 +325,9 @@
             <button class="btn ghost" id="joinBtn">Unirme a la sala</button>
           </div>
           <p class="msg" id="roomMsg"></p>
+          <div class="btn-row hidden" id="installRow">
+            <button class="btn ghost" id="installBtn">Instalar la app en este teléfono</button>
+          </div>
         </section>
 
         <!-- Racha e historial: solo en este teléfono, sin cuentas. -->
@@ -882,6 +888,31 @@
       // Calentar el cifrado en segundo plano: si los scripts no
       // llegaron, se recargan ahora y no al tocar «Crear sala».
       ensureSodium().catch(function () {});
+
+      /* ---------- App instalable (PWA) ----------
+       * El service worker permite instalar la página como app en
+       * el teléfono; va red primero, así la página siempre es la
+       * fresca del servidor. Si el navegador ofrece instalarla,
+       * aparece el botón en la pantalla de inicio. */
+      if ("serviceWorker" in navigator) {
+        navigator.serviceWorker.register("sw.js").catch(function () {});
+      }
+      var installPrompt = null;
+      window.addEventListener("beforeinstallprompt", function (e) {
+        e.preventDefault();
+        installPrompt = e;
+        document.getElementById("installRow").classList.remove("hidden");
+      });
+      document.getElementById("installBtn").addEventListener("click", async function () {
+        if (!installPrompt) return;
+        installPrompt.prompt();
+        try { await installPrompt.userChoice; } catch (e) {}
+        installPrompt = null;
+        document.getElementById("installRow").classList.add("hidden");
+      });
+      window.addEventListener("appinstalled", function () {
+        document.getElementById("installRow").classList.add("hidden");
+      });
 
       document.getElementById("copyCodeBtn").addEventListener("click", function () {
         var msg = document.getElementById("copyMsg");
