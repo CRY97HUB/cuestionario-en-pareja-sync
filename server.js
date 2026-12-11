@@ -16,10 +16,25 @@
  *    mitad de partida. Al enviar respuestas hay que indicar el
  *    themeIndex y debe coincidir con el de la sala; la comparativa
  *    solo se calcula si los dos respondieron ese mismo tema.
+ *  - CIFRADO DE EXTREMO A EXTREMO: las respuestas se cifran en el
+ *    teléfono con ChaCha20-Poly1305 (libsodium, en el frontend)
+ *    antes de enviarse. El servidor solo guarda un texto cifrado
+ *    que no puede leer ni descifrar: la clave se deriva en cada
+ *    teléfono del código de sala con PBKDF2-SHA256 y la sal de la
+ *    sala (pública, la guarda el servidor). La comparativa se
+ *    calcula en cada teléfono, descifrando las dos respuestas.
+ *    Por eso /api/rooms/:code/compare devuelve los dos textos
+ *    cifrados, no el resultado. Las preguntas y los nombres no
+ *    van cifrados: son públicos dentro de la sala.
+ *  - CÓDIGO DE SALA: 8 caracteres del alfabeto imprimible de
+ *    ASCII extendido (ver CODE_CHARS). El código es sensible a
+ *    mayúsculas y minúsculas y NUNCA se normaliza: toUpperCase
+ *    corrompería caracteres como ß y µ.
  */
 
 const express = require("express");
 const path = require("path");
+const crypto = require("crypto");
 
 const app = express();
 app.set("trust proxy", 1); // en Render la IP real llega por X-Forwarded-For
@@ -28,7 +43,6 @@ app.use(express.static(path.join(__dirname, "public")));
 
 const PORT = process.env.PORT || 3000;
 const ROOM_TTL_MS = 24 * 60 * 60 * 1000; // 24 h: solo limpieza de salas abandonadas; la sala termina cuando los dos pulsan Terminar
-const DEPENDS = 16;
 
 /* ---------- Lotes de temas por mes ----------
  * Cada mes lleva un lote nuevo de temas, con tantos temas como
@@ -90,7 +104,11 @@ function todayInfo() {
 }
 
 /* ---------- Salas en memoria ---------- */
-const rooms = new Map(); // code -> { code, date, themeIndex, createdAt, players: [{id, name, answers}] }
+// code -> { code, date, themeIndex, salt (base64, pública), createdAt, players: [{id, name, answers, themeIndex}] }
+// answers es el texto cifrado (base64) de las respuestas, o null si
+// esa persona aún no respondió. El servidor nunca ve las respuestas
+// en claro: solo las descifran los dos teléfonos de la sala.
+const rooms = new Map();
 
 /* ---------- Métricas de uso (solo contadores, sin datos personales) ----------
  * Un contador por cada sala que se crea, y contadores de uso general.
@@ -106,20 +124,46 @@ const stats = {
   roomsCompleted: 0, // salas en las que los dos ya respondieron
 };
 
+/* ---------- Códigos de sala de 8 caracteres ----------
+ * Alfabeto: todos los imprimibles de ASCII extendido, es decir
+ * los caracteres 32-126 (ASCII) y 161-255 (Latin-1), SALVO los
+ * que romperían el mecanismo aunque se codifiquen en la URL:
+ * el espacio (se pierde al copiar y pegar), las comillas y la
+ * barra invertida (" ' ` \), los delimitadores de URL
+ * (? & # = + / %) y los ángulos < > (HTML). Quedan 176 símbolos.
+ * 8 caracteres dan unos 60 bits: adivinar un código a ciegas no
+ * es viable, y el límite de 3 intentos por IP sigue activo.
+ * El código es también el secreto del que cada teléfono deriva
+ * la clave de cifrado de la sala (PBKDF2 + sal de la sala). */
+const CODE_CHARS = (function () {
+  const excluded = " \"'`\\?&#=+/ %<>";
+  let out = "";
+  for (let c = 32; c <= 126; c++) {
+    const ch = String.fromCharCode(c);
+    if (excluded.indexOf(ch) === -1) out += ch;
+  }
+  for (let c = 161; c <= 255; c++) out += String.fromCharCode(c);
+  return out;
+})();
+
 function makeCode() {
-  const chars = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"; // sin 0/O/1/I/L para no confundir
   let code = "";
-  for (let i = 0; i < 4; i++) code += chars[Math.floor(Math.random() * chars.length)];
+  for (let i = 0; i < 8; i++) code += CODE_CHARS[crypto.randomInt(CODE_CHARS.length)];
   return code;
 }
 
+function makeSalt() {
+  return crypto.randomBytes(16).toString("base64");
+}
+
 function makeId() {
-  return Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
+  return crypto.randomBytes(12).toString("base64url");
 }
 
 function getRoom(code) {
   if (!code) return null;
-  const room = rooms.get(String(code).toUpperCase());
+  // Sin normalizar: el código es sensible a mayúsculas y minúsculas.
+  const room = rooms.get(String(code));
   if (!room) return null;
   if (Date.now() - room.createdAt > ROOM_TTL_MS) {
     rooms.delete(room.code);
@@ -172,66 +216,12 @@ function clearFails(ip) {
 function roomState(room) {
   return {
     code: room.code,
+    salt: room.salt, // pública: cada teléfono deriva la clave con ella
     date: room.date,
     themeIndex: room.themeIndex,
     themeName: themeForRoom(room).name,
     players: room.players.map((p) => ({ name: p.name, done: p.answers !== null })),
     bothDone: room.players.length === 2 && room.players.every((p) => p.answers !== null),
-  };
-}
-
-function validAnswers(values) {
-  if (!Array.isArray(values) || values.length !== 10) return false;
-  return values.every((v) => Number.isInteger(v) && v >= 1 && v <= 16);
-}
-
-/* ---------- Comparación (misma lógica que la versión estática) ---------- */
-function labelsFor(theme, qi, val) {
-  if (val === DEPENDS) return ["Depende"];
-  const out = [];
-  theme.questions[qi].o.forEach((label, oi) => {
-    if (val & (1 << oi)) out.push(label);
-  });
-  return out;
-}
-
-function compareValues(a, b) {
-  if (a === b) return "perfect";
-  if (a !== DEPENDS && b !== DEPENDS && (a & b) !== 0) return "partial";
-  return "none";
-}
-
-function buildComparison(room, me) {
-  const theme = themeForRoom(room);
-  const other = room.players.find((p) => p.id !== me.id);
-  const counts = { perfect: 0, partial: 0, none: 0 };
-  const results = theme.questions.map((item, qi) => {
-    const mine = me.answers[qi];
-    const theirs = other.answers[qi];
-    const kind = compareValues(mine, theirs);
-    counts[kind]++;
-    return {
-      n: qi + 1,
-      q: item.q,
-      kind,
-      mine: labelsFor(theme, qi, mine),
-      theirs: labelsFor(theme, qi, theirs),
-      shared: kind === "partial" ? labelsFor(theme, qi, mine & theirs) : [],
-    };
-  });
-  return {
-    code: room.code,
-    date: room.date,
-    themeName: theme.name,
-    me: me.name,
-    partner: other.name,
-    perfect: counts.perfect,
-    partial: counts.partial,
-    none: counts.none,
-    // Puntuación final: perfectas y parciales suman juntas.
-    score: counts.perfect + counts.partial,
-    percent: (counts.perfect + counts.partial) * 10,
-    results,
   };
 }
 
@@ -270,13 +260,14 @@ app.post("/api/rooms", (req, res) => {
   const playerId = makeId();
   rooms.set(code, {
     code,
+    salt: makeSalt(),
     date,
     themeIndex,
     createdAt: Date.now(),
     players: [{ id: playerId, name, answers: null, themeIndex: null }],
   });
   stats.roomsCreated += 1;
-  res.json({ code, playerId, date, themeName: theme.name });
+  res.json({ code, playerId, salt: rooms.get(code).salt, date, themeName: theme.name });
 });
 
 // Unirse a una sala: { name } -> { playerId, date, themeName }
@@ -284,6 +275,13 @@ app.post("/api/rooms/:code/join", (req, res) => {
   const ip = clientIp(req);
   if (isBlocked(ip)) {
     return res.status(429).json({ error: "Demasiados intentos fallidos. Espera 15 minutos antes de volver a intentarlo." });
+  }
+  if (String(req.params.code).length !== 8) {
+    const rec = recordFail(ip);
+    if (rec.fails >= MAX_FAILS) {
+      return res.status(429).json({ error: "Demasiados intentos fallidos. Espera 15 minutos antes de volver a intentarlo." });
+    }
+    return res.status(400).json({ error: "El código tiene 8 caracteres. Te queda" + (MAX_FAILS - rec.fails === 1 ? "" : "n") + " " + (MAX_FAILS - rec.fails) + " intento" + (MAX_FAILS - rec.fails === 1 ? "" : "s") + "." });
   }
   const room = getRoom(req.params.code);
   if (!room) {
@@ -300,7 +298,7 @@ app.post("/api/rooms/:code/join", (req, res) => {
   room.players.push({ id: playerId, name, answers: null, themeIndex: null });
   stats.roomsJoined += 1;
   clearFails(ip);
-  res.json({ code: room.code, playerId, date: room.date, themeName: themeForRoom(room).name });
+  res.json({ code: room.code, playerId, salt: room.salt, date: room.date, themeName: themeForRoom(room).name });
 });
 
 // Estado de la sala: quién ya respondió.
@@ -329,9 +327,13 @@ app.get("/api/rooms/:code/questions", (req, res) => {
   res.json({ code: room.code, date: room.date, themeIndex: room.themeIndex, themeName: theme.name, questions: theme.questions });
 });
 
-// Enviar respuestas: { playerId, themeIndex, answers:[10 valores 1..16] }
-// El themeIndex debe ser el de la sala; si no coincide, las
-// respuestas no son del tema en cuestión y se rechazan.
+// Enviar respuestas: { playerId, themeIndex, answers: "<texto cifrado base64>" }
+// Las respuestas llegan cifradas con ChaCha20-Poly1305 desde el
+// teléfono: el servidor no puede leerlas ni validar su contenido,
+// solo guarda el texto cifrado. Se valida la forma (cadena base64
+// de hasta 512 caracteres) y el themeIndex, que debe ser el de la
+// sala; si no coincide, las respuestas no son del tema en cuestión
+// y se rechazan.
 app.post("/api/rooms/:code/answers", (req, res) => {
   const room = getRoom(req.params.code);
   if (!room) return res.status(404).json({ error: "Esa sala no existe o ya caducó." });
@@ -340,13 +342,13 @@ app.post("/api/rooms/:code/answers", (req, res) => {
   if (req.body.themeIndex !== room.themeIndex) {
     return res.status(400).json({ error: "Estas respuestas no son del tema de esta sala. Vuelve a cargar el cuestionario de la sala." });
   }
-  if (!validAnswers(req.body.answers)) {
-    return res.status(400).json({ error: "Responde las 10 preguntas antes de enviar." });
+  if (typeof req.body.answers !== "string" || req.body.answers.length === 0 || req.body.answers.length > 512) {
+    return res.status(400).json({ error: "Respuestas no válidas." });
   }
   // Contar la sala como completada solo al pasar de "falta alguien"
   // a "los dos respondieron": si alguien reenvía, no se cuenta dos veces.
   const wasBothDone = room.players.length === 2 && room.players.every((p) => p.answers !== null);
-  player.answers = req.body.answers.slice();
+  player.answers = req.body.answers;
   player.themeIndex = room.themeIndex;
   stats.answersSubmitted += 1;
   const isBothDone = room.players.length === 2 && room.players.every((p) => p.answers !== null);
@@ -365,7 +367,7 @@ app.post("/api/rooms/:code/resume", (req, res) => {
   if (!me) return res.status(403).json({ error: "Ya no estás en esa sala. Únete de nuevo con el código." });
   const st = roomState(room);
   res.json({
-    code: st.code, playerId: me.id, name: me.name, date: st.date,
+    code: st.code, playerId: me.id, name: me.name, date: st.date, salt: st.salt,
     themeIndex: st.themeIndex, themeName: st.themeName, done: me.answers !== null,
     players: st.players, bothDone: st.bothDone,
   });
@@ -385,6 +387,10 @@ app.post("/api/rooms/:code/leave", (req, res) => {
 });
 
 // Comparativa: solo cuando ambos respondieron. ?playerId=...
+// El servidor NO descifra las respuestas (cifrado de extremo a
+// extremo): devuelve los dos textos cifrados y cada teléfono los
+// descifra con la clave de la sala y calcula la comparativa en
+// local. Las preguntas y los nombres no van cifrados.
 app.get("/api/rooms/:code/compare", (req, res) => {
   const room = getRoom(req.params.code);
   if (!room) return res.status(404).json({ error: "Esa sala no existe o ya caducó." });
@@ -399,7 +405,17 @@ app.get("/api/rooms/:code/compare", (req, res) => {
   if (!room.players.every((p) => p.themeIndex === room.themeIndex)) {
     return res.status(409).json({ error: "Las respuestas no son del mismo tema de la sala. Vuelvan a responder el cuestionario de esta sala.", ...roomState(room) });
   }
-  res.json(buildComparison(room, me));
+  const other = room.players.find((p) => p.id !== me.id);
+  res.json({
+    code: room.code,
+    date: room.date,
+    themeName: themeForRoom(room).name,
+    themeIndex: room.themeIndex,
+    me: me.name,
+    partner: other.name,
+    myCipher: me.answers,
+    partnerCipher: other.answers,
+  });
 });
 
 app.listen(PORT, () => {

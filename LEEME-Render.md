@@ -44,12 +44,17 @@ y la comparación aparece **sola** cuando los dos terminan.
    Render te dará una dirección como
    `https://cuestionario-en-pareja-sync.onrender.com`.
 6. **Abre esa dirección en tu teléfono y crea la sala.** Comparte el código
-   de 4 letras (o el enlace que trae `?room=XXXX`) con tu pareja por
+   de 8 caracteres (o el enlace que trae `?room=XXXXXXXX`) con tu pareja por
    WhatsApp. Cada quien responde en su teléfono y la comparación aparece
    sola cuando los dos terminen.
 
 ## Notas
 
+- Cifrado de extremo a extremo: las respuestas se cifran en cada teléfono
+  con ChaCha20-Poly1305 antes de enviarse; el servidor solo guarda un texto
+  cifrado que no puede leer. La clave se deriva del código de sala (8
+  caracteres, alfabeto imprimible de ASCII extendido) con PBKDF2-SHA256 y
+  la sal de la sala. La comparativa la calcula cada teléfono en local.
 - El plan gratuito de Render apaga el servicio si pasa un rato sin visitas;
   la primera vez que alguien abre la página después de ese rato puede tardar
   unos 30–60 segundos en despertar. Es normal en el plan gratis.
