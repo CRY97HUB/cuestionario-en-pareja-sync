@@ -495,12 +495,53 @@
        * con el código guardado y la sal de la sala. */
       var roomKey = null; // Uint8Array de 32 bytes, solo en memoria
       var roomKeySalt = null;
+      /* Carga del cifrado a prueba de fallos: si los scripts de
+       * libsodium no llegaron (red lenta, servidor despertando) o
+       * su inicialización falló, se vuelven a cargar en el momento
+       * y se espera a que estén listos, con un segundo intento.
+       * Solo si todo eso falla se avisa. Se comprueba ANTES de
+       * crear o unirse a una sala, para no dejar salas huérfanas. */
+      var sodiumPromise = null;
+      function loadScript(src) {
+        return new Promise(function (resolve, reject) {
+          var s = document.createElement("script");
+          s.src = src;
+          s.onload = resolve;
+          s.onerror = function () { reject(new Error("load")); };
+          document.head.appendChild(s);
+        });
+      }
+      function sodiumReady() {
+        if (typeof window.sodium === "undefined") return Promise.reject(new Error("missing"));
+        return Promise.race([
+          window.sodium.ready,
+          new Promise(function (_, reject) {
+            setTimeout(function () { reject(new Error("timeout")); }, 20000);
+          })
+        ]);
+      }
+      function ensureSodium() {
+        if (!sodiumPromise) {
+          sodiumPromise = sodiumReady().catch(function () {
+            return loadScript("libsodium.js")
+              .then(function () { return loadScript("libsodium-wrappers.js"); })
+              .then(sodiumReady)
+              .catch(function () {
+                var bust = "?r=" + Date.now();
+                return loadScript("libsodium.js" + bust)
+                  .then(function () { return loadScript("libsodium-wrappers.js" + bust); })
+                  .then(sodiumReady);
+              });
+          }).catch(function () {
+            sodiumPromise = null; // el próximo toque vuelve a intentarlo
+            throw new Error("No se pudo cargar el cifrado. Revisa tu conexión y recarga la página.");
+          });
+        }
+        return sodiumPromise;
+      }
       async function ensureRoomKey(code, saltB64) {
         if (roomKey && roomKeySalt === saltB64) return roomKey;
-        if (typeof window.sodium === "undefined") {
-          throw new Error("No se pudo cargar el cifrado. Recarga la página.");
-        }
-        await sodium.ready;
+        await ensureSodium();
         var salt = sodium.from_base64(saltB64, sodium.base64_variants.ORIGINAL);
         var keyMaterial = await crypto.subtle.importKey(
           "raw", new TextEncoder().encode(code), "PBKDF2", false, ["deriveBits"]);
@@ -645,6 +686,9 @@
         if (!name) { setRoomMsg("Escribe tu nombre primero."); return; }
         setRoomMsg("");
         try {
+          // El cifrado se comprueba antes de crear la sala: si no
+          // carga, no se crea ninguna sala huérfana en el servidor.
+          await ensureSodium();
           const r = await api("/api/rooms", {
             method: "POST", headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ name: name })
@@ -671,6 +715,8 @@
         if (!code) { setRoomMsg("Escribe el código de la sala."); return; }
         if (code.length !== 8) { setRoomMsg("El código tiene 8 caracteres."); return; }
         setRoomMsg("");
+        // El cifrado se comprueba antes de entrar a la sala.
+        try { await ensureSodium(); } catch (e) { setRoomMsg(e.message); return; }
         // Si ya tengo un lugar guardado en esta sala, lo retomo en vez de crear otro.
         if (localStorage.getItem("cq-room") === code && localStorage.getItem("cq-player")) {
           if (await resumeSession()) return;
@@ -732,6 +778,9 @@
       // Al abrir la página, retomar la sala guardada si todavía existe.
       resumeSession();
       renderStreak();
+      // Calentar el cifrado en segundo plano: si los scripts no
+      // llegaron, se recargan ahora y no al tocar «Crear sala».
+      ensureSodium().catch(function () {});
 
       document.getElementById("copyCodeBtn").addEventListener("click", function () {
         var msg = document.getElementById("copyMsg");
