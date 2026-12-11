@@ -339,7 +339,7 @@ app.post("/api/rooms", (req, res) => {
     players: [{ id: playerId, name, answers: null, themeIndex: null }],
   });
   stats.roomsCreated += 1;
-  res.json({ code, playerId, salt: rooms.get(code).salt, date, themeName: theme.name });
+  res.json({ code, playerId, salt: rooms.get(code).salt, date, themeIndex, themeName: theme.name });
 });
 
 // Unirse a una sala: { name } -> { playerId, date, themeName }
@@ -370,7 +370,7 @@ app.post("/api/rooms/:code/join", (req, res) => {
   room.players.push({ id: playerId, name, answers: null, themeIndex: null });
   stats.roomsJoined += 1;
   clearFails(ip);
-  res.json({ code: room.code, playerId, salt: room.salt, date: room.date, themeName: themeForRoom(room).name });
+  res.json({ code: room.code, playerId, salt: room.salt, date: room.date, themeIndex: room.themeIndex, themeName: themeForRoom(room).name });
 });
 
 // Estado de la sala: quién ya respondió.
@@ -490,6 +490,102 @@ app.get("/api/rooms/:code/compare", (req, res) => {
     partner: other.name,
     myCipher: me.answers,
     partnerCipher: other.answers,
+  });
+});
+
+/* ---------- Recuperar la sala tras un reinicio ----------
+ * Las salas viven en memoria: si el servicio se reinicia o se
+ * duerme (plan gratuito, 15 minutos sin peticiones) a mitad de
+ * partida, la sala desaparece y la comparativa se pierde. Cada
+ * teléfono guarda lo necesario para reconstruirla tal cual:
+ * código, sal, fecha, tema, su playerId y sus respuestas ya
+ * cifradas. Con eso, cualquiera de los dos recrea la sala con el
+ * MISMO código y la MISMA sal, así la clave de cifrado no cambia
+ * y la comparativa sigue funcionando cuando el otro también
+ * vuelve. El servidor valida que la fecha y el tema sean los de
+ * ese día (verificación estricta), que la sala sea de hoy o de
+ * ayer, y que la sal coincida si la sala ya existe. */
+function cubaTodayStr() {
+  const shifted = new Date(Date.now() + DAY_TZ_OFFSET_MS);
+  return "" + shifted.getUTCFullYear() +
+    String(shifted.getUTCMonth() + 1).padStart(2, "0") +
+    String(shifted.getUTCDate()).padStart(2, "0");
+}
+app.post("/api/rooms/:code/restore", (req, res) => {
+  const code = String(req.params.code);
+  const body = req.body || {};
+  const playerId = String(body.playerId || "");
+  const name = String(body.name || "").trim().slice(0, 30);
+  const salt = String(body.salt || "");
+  const date = String(body.date || "");
+  const themeIndex = body.themeIndex;
+  const bad = (msg) => res.status(400).json({ error: msg });
+  if (code.length !== 8 || ![...code].every((c) => CODE_CHARS.indexOf(c) !== -1)) {
+    return bad("Código de sala no válido.");
+  }
+  if (playerId.length < 8 || playerId.length > 64) return bad("Jugador no válido.");
+  if (!name) return bad("Escribe tu nombre para recuperar la sala.");
+  if (!/^[A-Za-z0-9+/]+={0,2}$/.test(salt) || Buffer.from(salt, "base64").length !== 16) {
+    return bad("Sal de la sala no válida.");
+  }
+  if (!/^\d{8}$/.test(date) || !Number.isInteger(themeIndex)) return bad("Fecha o tema no válidos.");
+  const yyyy = parseInt(date.slice(0, 4), 10);
+  const mm = parseInt(date.slice(4, 6), 10);
+  const dd = parseInt(date.slice(6, 8), 10);
+  const batch = themesForMonth(yyyy, mm);
+  if (!batch || themeIndex !== dd - (batch.startDay || 1) || !batch.themes[themeIndex]) {
+    return bad("Ese tema no es el de esa fecha.");
+  }
+  // Solo salas de hoy o de ayer (cruce de medianoche); nada futuro
+  // ni salas viejas resucitadas.
+  const today = cubaTodayStr();
+  const dayMs = 24 * 60 * 60 * 1000;
+  const dateMs = Date.UTC(yyyy, mm - 1, dd);
+  const todayMs = Date.UTC(
+    parseInt(today.slice(0, 4), 10),
+    parseInt(today.slice(4, 6), 10) - 1,
+    parseInt(today.slice(6, 8), 10));
+  if (dateMs > todayMs || todayMs - dateMs > dayMs) {
+    return bad("Esa sala ya no se puede recuperar.");
+  }
+  if (body.answers !== undefined &&
+      (typeof body.answers !== "string" || body.answers.length === 0 || body.answers.length > 512)) {
+    return bad("Respuestas no válidas.");
+  }
+  let room = getRoom(code);
+  let created = false;
+  if (!room) {
+    if (rateLimited(clientIp(req), "createRoom")) {
+      return res.status(429).json({ error: "Demasiados intentos. Espera un rato antes de volver a intentarlo." });
+    }
+    room = { code, salt, date, themeIndex, createdAt: Date.now(), players: [] };
+    rooms.set(code, room);
+    stats.roomsCreated += 1;
+    created = true;
+  } else if (room.salt !== salt || room.date !== date || room.themeIndex !== themeIndex) {
+    return res.status(409).json({ error: "Esa sala ya no es la tuya. Pide el código de hoy a tu pareja." });
+  }
+  let me = room.players.find((p) => p.id === playerId);
+  if (!me) {
+    if (room.players.length >= 2) return res.status(409).json({ error: "Esa sala ya tiene dos personas." });
+    me = { id: playerId, name, answers: null, themeIndex: null };
+    room.players.push(me);
+    if (!created) stats.roomsJoined += 1;
+  }
+  if (body.answers !== undefined) {
+    const wasBothDone = room.players.length === 2 && room.players.every((p) => p.answers !== null);
+    me.answers = body.answers;
+    me.themeIndex = room.themeIndex;
+    stats.answersSubmitted += 1;
+    const isBothDone = room.players.length === 2 && room.players.every((p) => p.answers !== null);
+    if (isBothDone && !wasBothDone) stats.roomsCompleted += 1;
+  }
+  clearFails(clientIp(req));
+  const st = roomState(room);
+  res.json({
+    code: st.code, playerId: me.id, name: me.name, date: st.date, salt: st.salt,
+    themeIndex: st.themeIndex, themeName: st.themeName, done: me.answers !== null,
+    players: st.players, bothDone: st.bothDone, restored: created,
   });
 });
 
