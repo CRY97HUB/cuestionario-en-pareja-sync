@@ -32,7 +32,7 @@ ROOT = HERE.parent
 
 sys.path.insert(0, str(HERE))
 from temas_pareja import TEMAS_PAREJA
-from plantillas_pareja import UNIVERSALES, CATEGORIAS
+from plantillas_pareja import UNIVERSALES, CATEGORIAS, concordar
 
 # Temas que no se generan con plantillas, porque las plantillas
 # sonarían mal con ellos (hipótesis imposibles, dinero, salud,
@@ -218,20 +218,36 @@ def excluido(tema):
 
 def construir_tema(tema, categoria, semilla):
     """10 preguntas: 7 de la categoría + 3 universales, con las
-    respuestas mezcladas. Todo con semilla, para que sea reproducible."""
+    respuestas mezcladas. Todo con semilla, para que sea reproducible.
+    Sin repetir la misma pregunta: "¿Qué les gustaría cambiar de {t}?"
+    está en varias listas y salía dos veces en el mismo tema; al
+    repetirse se toma la siguiente plantilla de la lista."""
     rng = random.Random(semilla)
     plantillas_cat = list(CATEGORIAS[categoria])
     rng.shuffle(plantillas_cat)
-    elegidas_cat = plantillas_cat[:7]
     plantillas_uni = list(UNIVERSALES)
     rng.shuffle(plantillas_uni)
-    elegidas = elegidas_cat + plantillas_uni[:3]
+    vistas = set()
+
+    def tomar(lista, n):
+        tomadas = []
+        for pregunta, opciones in lista:
+            q = concordar(pregunta.format(t=tema), tema)
+            if q in vistas:
+                continue
+            vistas.add(q)
+            tomadas.append((q, opciones))
+            if len(tomadas) == n:
+                break
+        return tomadas
+
+    elegidas = tomar(plantillas_cat, 7) + tomar(plantillas_uni, 3)
     rng.shuffle(elegidas)
     preguntas = []
-    for i, (pregunta, opciones) in enumerate(elegidas):
+    for i, (q, opciones) in enumerate(elegidas):
         ops = list(opciones)
         random.Random(f"{semilla}:{i}").shuffle(ops)
-        preguntas.append({"q": pregunta.format(t=tema), "o": ops})
+        preguntas.append({"q": q, "o": ops})
     return {"name": tema, "questions": preguntas}
 
 
