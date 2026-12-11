@@ -430,9 +430,14 @@
       }
 
       async function api(path, opts) {
-        const res = await fetch(path, opts);
+        let res;
+        try {
+          res = await fetch(path, opts);
+        } catch (e) {
+          throw new Error("No se pudo conectar con el servidor. Revisa tu conexión y vuelve a intentarlo.");
+        }
         const data = await res.json().catch(function () { return {}; });
-        if (!res.ok) throw new Error(data.error || "Error de conexión con el servidor.");
+        if (!res.ok) throw new Error(data.error || "El servidor devolvió un error. Vuelve a intentarlo.");
         return data;
       }
 
