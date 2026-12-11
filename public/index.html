@@ -326,7 +326,7 @@
         </div>
       </section>
 
-      <footer>Un cuestionario nuevo cada día. Las salas caducan a las 24 horas y nada queda guardado en ningún servidor después.</footer>
+      <footer>Un cuestionario nuevo cada día. La sala termina cuando los dos pulsan Terminar; si se abandona, caduca a las 24 horas y nada queda guardado en ningún servidor después.</footer>
     </div>
 
     <script>
@@ -694,6 +694,14 @@
       /* ---------- Terminar: solo al pulsar el botón se sale del resultado ---------- */
       document.getElementById("doneBtn").addEventListener("click", function () {
         stopPolling();
+        // Avisar al servidor para que saque a este jugador de la sala;
+        // si ya no queda nadie, la sala se borra. Si falla, igual se sale.
+        if (state.code && state.playerId) {
+          fetch("/api/rooms/" + encodeURIComponent(state.code) + "/leave", {
+            method: "POST", headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ playerId: state.playerId })
+          }).catch(function () {});
+        }
         localStorage.removeItem("cq-room");
         localStorage.removeItem("cq-player");
         localStorage.removeItem("cq-name");
