@@ -319,6 +319,47 @@ async function playRoom(room, join, ansA, ansB, fns, state) {
   check("cada sala compara solo sus respuestas",
     JSON.stringify(playedA.decA) === JSON.stringify(ansA) && JSON.stringify(playedB.decA) === JSON.stringify(ansB));
 
+  console.log("== Recuperación de sala tras un reinicio ==");
+  // Simula lo que guarda cada teléfono (código, sal, fecha, tema,
+  // playerId y respuestas cifradas) cuando la sala ya no existe en
+  // el servidor, como tras dormirse el servicio a mitad de partida.
+  const savedCode = "Rest0re!";
+  const savedSalt = crypto.randomBytes(16).toString("base64");
+  const savedKey = deriveKey(savedCode, savedSalt);
+  const restore = (body) => post("/api/rooms/" + encodeURIComponent(savedCode) + "/restore", body);
+  const rA = await restore({ playerId: "player-aaaa-1111", name: "Alex", salt: savedSalt, date: "20270101", themeIndex: 0, answers: encrypt(savedKey, ansA) });
+  creates++; alive++; sends++;
+  check("recuperar recrea la sala con el mismo código", rA.code === savedCode && rA.restored === true && rA.done === true && rA.bothDone === false);
+  const rB = await restore({ playerId: "player-bbbb-2222", name: "Sam", salt: savedSalt, date: "20270101", themeIndex: 0, answers: encrypt(savedKey, ansB) });
+  joins++; sends++; completions++;
+  check("la pareja se reincorpora y la sala se completa", rB.bothDone === true && rB.restored === false);
+  const cmpR = await api("/api/rooms/" + encodeURIComponent(savedCode) + "/compare?playerId=player-aaaa-1111");
+  check("la comparativa de la sala recuperada descifra bien",
+    JSON.stringify(decrypt(savedKey, cmpR.myCipher)) === JSON.stringify(ansA) &&
+    JSON.stringify(decrypt(savedKey, cmpR.partnerCipher)) === JSON.stringify(ansB));
+  const statsBeforeR = await api("/api/stats");
+  await restore({ playerId: "player-aaaa-1111", name: "Alex", salt: savedSalt, date: "20270101", themeIndex: 0, answers: encrypt(savedKey, ansA) });
+  sends++;
+  const statsAfterR = await api("/api/stats");
+  check("re-recuperar no duplica las salas completadas",
+    statsAfterR.roomsCompleted === statsBeforeR.roomsCompleted && statsAfterR.answersSubmitted === statsBeforeR.answersSubmitted + 1);
+  const restoreRaw = (code, body) => raw("/api/rooms/" + encodeURIComponent(code) + "/restore", {
+    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
+  });
+  const wrongSalt = await restoreRaw(savedCode, { playerId: "player-cccc-3333", name: "Eve", salt: crypto.randomBytes(16).toString("base64"), date: "20270101", themeIndex: 0 });
+  check("recuperar con otra sal: 409", wrongSalt.status === 409, "HTTP " + wrongSalt.status);
+  const third = await restoreRaw(savedCode, { playerId: "player-cccc-3333", name: "Eve", salt: savedSalt, date: "20270101", themeIndex: 0 });
+  check("un tercero no entra en la sala recuperada: 409", third.status === 409, "HTTP " + third.status);
+  const wrongTheme = await restoreRaw("OtraSala", { playerId: "player-cccc-3333", name: "Eve", salt: savedSalt, date: "20270101", themeIndex: 1 });
+  check("tema que no es el de la fecha: 400", wrongTheme.status === 400, "HTTP " + wrongTheme.status);
+  const future = await restoreRaw("OtraSala", { playerId: "player-cccc-3333", name: "Eve", salt: savedSalt, date: "20270102", themeIndex: 1 });
+  check("sala del futuro: 400", future.status === 400, "HTTP " + future.status);
+  const old = await restoreRaw("OtraSala", { playerId: "player-cccc-3333", name: "Eve", salt: savedSalt, date: "20261230", themeIndex: 19 });
+  check("sala de hace dos días: 400", old.status === 400, "HTTP " + old.status);
+  const yesterday = await post("/api/rooms/AyerSala/restore", { playerId: "player-dddd-4444", name: "Alex", salt: savedSalt, date: "20261231", themeIndex: 20 });
+  creates++; alive++;
+  check("sala de ayer se puede recuperar (cruce de medianoche)", yesterday.themeName === "Nuestro Año Nuevo" && yesterday.restored === true, yesterday.themeName);
+
   console.log("== Contadores de uso ==");
   const stats = await api("/api/stats");
   check("salas creadas coinciden con el test", stats.roomsCreated === creates, JSON.stringify(stats));
