@@ -92,6 +92,20 @@ function todayInfo() {
 /* ---------- Salas en memoria ---------- */
 const rooms = new Map(); // code -> { code, date, themeIndex, createdAt, players: [{id, name, answers}] }
 
+/* ---------- Métricas de uso (solo contadores, sin datos personales) ----------
+ * Un contador por cada sala que se crea, y contadores de uso general.
+ * Todo vive en memoria como las salas: un reinicio o despliegue pone
+ * los contadores a cero, así que la respuesta incluye `since` (el
+ * arranque del servidor) para saber a qué periodo corresponden.
+ * No se guarda ningún nombre, código de sala ni respuesta. */
+const stats = {
+  startedAt: new Date().toISOString(),
+  roomsCreated: 0, // salas creadas
+  roomsJoined: 0, // veces que alguien se unió a una sala
+  answersSubmitted: 0, // cuestionarios enviados (uno por persona y sala)
+  roomsCompleted: 0, // salas en las que los dos ya respondieron
+};
+
 function makeCode() {
   const chars = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"; // sin 0/O/1/I/L para no confundir
   let code = "";
@@ -223,6 +237,19 @@ function buildComparison(room, me) {
 
 /* ---------- API ---------- */
 
+// Métricas de uso: solo contadores agregados, sin datos personales.
+// roomsActive es cuántas salas hay ahora mismo en memoria.
+app.get("/api/stats", (req, res) => {
+  res.json({
+    since: stats.startedAt,
+    roomsCreated: stats.roomsCreated,
+    roomsJoined: stats.roomsJoined,
+    answersSubmitted: stats.answersSubmitted,
+    roomsCompleted: stats.roomsCompleted,
+    roomsActive: rooms.size,
+  });
+});
+
 // Tema y preguntas de hoy (las mismas para los dos teléfonos).
 app.get("/api/today", (req, res) => {
   const info = todayInfo();
@@ -248,6 +275,7 @@ app.post("/api/rooms", (req, res) => {
     createdAt: Date.now(),
     players: [{ id: playerId, name, answers: null, themeIndex: null }],
   });
+  stats.roomsCreated += 1;
   res.json({ code, playerId, date, themeName: theme.name });
 });
 
@@ -270,6 +298,7 @@ app.post("/api/rooms/:code/join", (req, res) => {
   if (!name) return res.status(400).json({ error: "Escribe tu nombre para unirte a la sala." });
   const playerId = makeId();
   room.players.push({ id: playerId, name, answers: null, themeIndex: null });
+  stats.roomsJoined += 1;
   clearFails(ip);
   res.json({ code: room.code, playerId, date: room.date, themeName: themeForRoom(room).name });
 });
@@ -314,8 +343,14 @@ app.post("/api/rooms/:code/answers", (req, res) => {
   if (!validAnswers(req.body.answers)) {
     return res.status(400).json({ error: "Responde las 10 preguntas antes de enviar." });
   }
+  // Contar la sala como completada solo al pasar de "falta alguien"
+  // a "los dos respondieron": si alguien reenvía, no se cuenta dos veces.
+  const wasBothDone = room.players.length === 2 && room.players.every((p) => p.answers !== null);
   player.answers = req.body.answers.slice();
   player.themeIndex = room.themeIndex;
+  stats.answersSubmitted += 1;
+  const isBothDone = room.players.length === 2 && room.players.every((p) => p.answers !== null);
+  if (isBothDone && !wasBothDone) stats.roomsCompleted += 1;
   res.json({ ok: true, ...roomState(room) });
 });
 
