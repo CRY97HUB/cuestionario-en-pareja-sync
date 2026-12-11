@@ -9,6 +9,13 @@
  *  - Las salas caducan a las 24 horas.
  *  - No hay cuentas ni base de datos: todo vive en memoria y
  *    se borra al reiniciar el servidor.
+ *  - VERIFICACIÓN ESTRICTA DEL TEMA: cada sala guarda su propio
+ *    themeIndex al crearse. Las preguntas se sirven siempre desde
+ *    la sala (GET /api/rooms/:code/questions), nunca desde "hoy",
+ *    así los dos responden el mismo tema aunque cambie el día a
+ *    mitad de partida. Al enviar respuestas hay que indicar el
+ *    themeIndex y debe coincidir con el de la sala; la comparativa
+ *    solo se calcula si los dos respondieron ese mismo tema.
  */
 
 const express = require("express");
@@ -24,16 +31,40 @@ const PORT = process.env.PORT || 3000;
 const ROOM_TTL_MS = 24 * 60 * 60 * 1000; // 24 h: solo limpieza de salas abandonadas; la sala termina cuando los dos pulsan Terminar
 const DEPENDS = 16;
 
-/* ---------- Día y tema (igual que la versión estática) ---------- */
+/* ---------- Día y tema (igual que la versión estática) ----------
+ * Un tema por día, sin repetir dentro del año: cada año tiene su
+ * propio orden barajado (semilla = el año), así el orden cambia de
+ * un año a otro y ningún tema se repite hasta completar el ciclo
+ * del banco. Con 30 temas el ciclo dura 30 días; para cubrir los
+ * 365 días de un año sin repetir hacen falta 365 temas en el banco
+ * (3.650 preguntas), que se irán añadiendo por lotes. */
+function seededShuffle(n, seed) {
+  let s = seed >>> 0;
+  const rnd = () => {
+    s |= 0; s = (s + 0x6D2B79F5) | 0;
+    let t = Math.imul(s ^ (s >>> 15), 1 | s);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+  const a = [];
+  for (let i = 0; i < n; i++) a.push(i);
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(rnd() * (i + 1));
+    const tmp = a[i]; a[i] = a[j]; a[j] = tmp;
+  }
+  return a;
+}
 function todayInfo() {
   const now = new Date();
   const yyyy = now.getFullYear();
   const mm = String(now.getMonth() + 1).padStart(2, "0");
   const dd = String(now.getDate()).padStart(2, "0");
   const dateStr = "" + yyyy + mm + dd;
-  const dayNumber = Math.floor(Date.UTC(yyyy, now.getMonth(), now.getDate()) / 86400000);
-  const theme = THEMES[dayNumber % THEMES.length];
-  return { date: dateStr, themeIndex: dayNumber % THEMES.length, theme };
+  const dayOfYear = Math.floor((Date.UTC(yyyy, now.getMonth(), now.getDate()) - Date.UTC(yyyy, 0, 1)) / 86400000);
+  const order = seededShuffle(THEMES.length, yyyy);
+  const themeIndex = order[dayOfYear % THEMES.length];
+  const theme = THEMES[themeIndex];
+  return { date: dateStr, themeIndex, theme };
 }
 
 /* ---------- Salas en memoria ---------- */
@@ -106,6 +137,7 @@ function roomState(room) {
   return {
     code: room.code,
     date: room.date,
+    themeIndex: room.themeIndex,
     themeName: THEMES[room.themeIndex].name,
     players: room.players.map((p) => ({ name: p.name, done: p.answers !== null })),
     bothDone: room.players.length === 2 && room.players.every((p) => p.answers !== null),
@@ -188,7 +220,7 @@ app.post("/api/rooms", (req, res) => {
     date,
     themeIndex,
     createdAt: Date.now(),
-    players: [{ id: playerId, name, answers: null }],
+    players: [{ id: playerId, name, answers: null, themeIndex: null }],
   });
   res.json({ code, playerId, date, themeName: theme.name });
 });
@@ -211,7 +243,7 @@ app.post("/api/rooms/:code/join", (req, res) => {
   const name = String((req.body && req.body.name) || "").trim().slice(0, 30);
   if (!name) return res.status(400).json({ error: "Escribe tu nombre para unirte a la sala." });
   const playerId = makeId();
-  room.players.push({ id: playerId, name, answers: null });
+  room.players.push({ id: playerId, name, answers: null, themeIndex: null });
   clearFails(ip);
   res.json({ code: room.code, playerId, date: room.date, themeName: THEMES[room.themeIndex].name });
 });
@@ -230,16 +262,34 @@ app.get("/api/rooms/:code", (req, res) => {
   res.json(roomState(room));
 });
 
-// Enviar respuestas: { playerId, answers:[10 valores 1..16] }
+// Preguntas de LA SALA (no de "hoy"): solo para miembros de la sala.
+// Así los dos responden exactamente las preguntas del tema de la
+// sala, aunque el día cambie a mitad de partida.
+app.get("/api/rooms/:code/questions", (req, res) => {
+  const room = getRoom(req.params.code);
+  if (!room) return res.status(404).json({ error: "Esa sala no existe o ya caducó." });
+  const me = room.players.find((p) => p.id === req.query.playerId);
+  if (!me) return res.status(403).json({ error: "No perteneces a esta sala." });
+  const theme = THEMES[room.themeIndex];
+  res.json({ code: room.code, date: room.date, themeIndex: room.themeIndex, themeName: theme.name, questions: theme.questions });
+});
+
+// Enviar respuestas: { playerId, themeIndex, answers:[10 valores 1..16] }
+// El themeIndex debe ser el de la sala; si no coincide, las
+// respuestas no son del tema en cuestión y se rechazan.
 app.post("/api/rooms/:code/answers", (req, res) => {
   const room = getRoom(req.params.code);
   if (!room) return res.status(404).json({ error: "Esa sala no existe o ya caducó." });
   const player = room.players.find((p) => p.id === (req.body && req.body.playerId));
   if (!player) return res.status(403).json({ error: "No perteneces a esta sala." });
+  if (req.body.themeIndex !== room.themeIndex) {
+    return res.status(400).json({ error: "Estas respuestas no son del tema de esta sala. Vuelve a cargar el cuestionario de la sala." });
+  }
   if (!validAnswers(req.body.answers)) {
     return res.status(400).json({ error: "Responde las 10 preguntas antes de enviar." });
   }
   player.answers = req.body.answers.slice();
+  player.themeIndex = room.themeIndex;
   res.json({ ok: true, ...roomState(room) });
 });
 
@@ -255,7 +305,7 @@ app.post("/api/rooms/:code/resume", (req, res) => {
   const st = roomState(room);
   res.json({
     code: st.code, playerId: me.id, name: me.name, date: st.date,
-    themeName: st.themeName, done: me.answers !== null,
+    themeIndex: st.themeIndex, themeName: st.themeName, done: me.answers !== null,
     players: st.players, bothDone: st.bothDone,
   });
 });
@@ -281,6 +331,12 @@ app.get("/api/rooms/:code/compare", (req, res) => {
   if (!me) return res.status(403).json({ error: "No perteneces a esta sala." });
   if (!room.players.every((p) => p.answers !== null)) {
     return res.status(409).json({ error: "Todavía falta que responda tu pareja.", ...roomState(room) });
+  }
+  // Verificación estricta: la comparativa solo se calcula si los
+  // dos respondieron el tema de esta sala. Si alguna respuesta es
+  // de otro tema, no se compara nada.
+  if (!room.players.every((p) => p.themeIndex === room.themeIndex)) {
+    return res.status(409).json({ error: "Las respuestas no son del mismo tema de la sala. Vuelvan a responder el cuestionario de esta sala.", ...roomState(room) });
   }
   res.json(buildComparison(room, me));
 });
