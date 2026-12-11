@@ -617,9 +617,26 @@
         };
       }
       // Trae los dos textos cifrados, los descifra y muestra el resultado.
-      async function loadComparisonAndRender() {
-        if (!state.questions.length) await loadRoomQuestions();
-        const cmp = await api("/api/rooms/" + encodeURIComponent(state.code) + "/compare?playerId=" + encodeURIComponent(state.playerId));
+      // Si la sala desapareció (reinicio del servicio), se recupera
+      // desde lo guardado en el teléfono y se reintenta una vez; si
+      // la pareja aún no volvió, se espera en la pantalla de espera.
+      async function loadComparisonAndRender(retried) {
+        var cmp;
+        try {
+          if (!state.questions.length) await loadRoomQuestions();
+          cmp = await api("/api/rooms/" + encodeURIComponent(state.code) + "/compare?playerId=" + encodeURIComponent(state.playerId));
+        } catch (e) {
+          if (!retried && /no existe o ya caducó|No perteneces/.test(e.message)) {
+            var r = await restoreRoom();
+            if (r) return loadComparisonAndRender(true);
+          }
+          if (/Todavía falta/.test(e.message)) {
+            show("waitScreen");
+            startPolling();
+            return;
+          }
+          throw e;
+        }
         var myAnswers, partnerAnswers;
         try {
           myAnswers = decryptAnswers(cmp.myCipher);
@@ -631,6 +648,61 @@
           throw new Error("No se pudieron descifrar las respuestas. Vuelve a entrar a la sala con el código.");
         }
         renderResults(buildComparisonLocal(cmp, myAnswers, partnerAnswers));
+      }
+
+      /* ---------- Recuperar la sala tras un reinicio ----------
+       * Las salas viven en la memoria del servidor: si el servicio
+       * se reinicia o se duerme a mitad de partida, la sala
+       * desaparece. Este teléfono guarda lo necesario para
+       * reconstruirla tal cual (código, sal, fecha, tema y las
+       * respuestas ya cifradas), y el servidor la recrea con el
+       * mismo código y la misma sal, así la clave no cambia y la
+       * comparativa sigue funcionando cuando la pareja también
+       * vuelve. La sal es pública y las respuestas guardadas van
+       * cifradas: nada sensible queda en el teléfono. */
+      function saveRoomLocal(r) {
+        try {
+          if (r.code) localStorage.setItem("cq-room", r.code);
+          if (r.playerId) localStorage.setItem("cq-player", r.playerId);
+          if (r.name) localStorage.setItem("cq-name", r.name);
+          if (r.salt) localStorage.setItem("cq-salt", r.salt);
+          if (r.date) localStorage.setItem("cq-date", r.date);
+          if (r.themeIndex !== undefined && r.themeIndex !== null) {
+            localStorage.setItem("cq-theme-index", String(r.themeIndex));
+          }
+        } catch (e) {}
+      }
+      function clearRoomLocal() {
+        ["cq-room", "cq-player", "cq-name", "cq-salt", "cq-date",
+         "cq-theme-index", "cq-my-answers", "cq-submitted"].forEach(function (k) {
+          try { localStorage.removeItem(k); } catch (e) {}
+        });
+        clearDraft();
+      }
+      async function restoreRoom() {
+        var code = localStorage.getItem("cq-room");
+        var playerId = localStorage.getItem("cq-player");
+        var name = localStorage.getItem("cq-name");
+        var salt = localStorage.getItem("cq-salt");
+        var date = localStorage.getItem("cq-date");
+        var themeIndex = localStorage.getItem("cq-theme-index");
+        if (!code || !playerId || !name || !salt || !date || themeIndex === null) return null;
+        var body = {
+          playerId: playerId, name: name, salt: salt, date: date,
+          themeIndex: parseInt(themeIndex, 10)
+        };
+        var mine = localStorage.getItem("cq-my-answers");
+        if (mine && localStorage.getItem("cq-submitted")) body.answers = mine;
+        try {
+          var r = await api("/api/rooms/" + encodeURIComponent(code) + "/restore", {
+            method: "POST", headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(body)
+          });
+          state.code = r.code; state.playerId = r.playerId; state.myName = r.name;
+          saveRoomLocal(r);
+          try { await ensureRoomKey(r.code, r.salt); } catch (e) {}
+          return r;
+        } catch (e) { return null; }
       }
 
       /* ---------- Cargar preguntas de hoy desde el servidor ----------
@@ -697,9 +769,7 @@
           // Derivar la clave de cifrado de la sala (código + sal)
           // antes de mostrar la pantalla para compartir.
           await ensureRoomKey(r.code, r.salt);
-          localStorage.setItem("cq-room", r.code);
-          localStorage.setItem("cq-player", r.playerId);
-          localStorage.setItem("cq-name", name);
+          saveRoomLocal({ code: r.code, playerId: r.playerId, name: name, salt: r.salt, date: r.date, themeIndex: r.themeIndex });
           document.getElementById("roomCode").textContent = r.code;
           var msg = "Únete a nuestro cuestionario en pareja de hoy con el código " + r.code + " o este enlace: " + roomLink(r.code);
           document.getElementById("waBtn").href = "https://wa.me/?text=" + encodeURIComponent(msg);
@@ -728,11 +798,16 @@
           });
           state.code = r.code; state.playerId = r.playerId; state.myName = name;
           await ensureRoomKey(r.code, r.salt);
-          localStorage.setItem("cq-room", r.code);
-          localStorage.setItem("cq-player", r.playerId);
-          localStorage.setItem("cq-name", name);
+          saveRoomLocal({ code: r.code, playerId: r.playerId, name: name, salt: r.salt, date: r.date, themeIndex: r.themeIndex });
           startQuiz();
-        } catch (e) { setRoomMsg(e.message); }
+        } catch (e) {
+          // Si la sala desapareció por un reinicio del servicio, el
+          // teléfono de quien la creó la reconstruye al abrir la
+          // página; con eso, reintentar ya funciona.
+          if (/no existe o ya caducó/.test(e.message)) {
+            setRoomMsg(e.message + " Si el código es correcto, pide a tu pareja que abra la página y vuelve a intentarlo en un momento.");
+          } else setRoomMsg(e.message);
+        }
       });
 
       /* ---------- Retomar la sala si se cerró la pestaña ----------
@@ -740,6 +815,24 @@
        * lugar: a responder si no terminó, a esperar si ya respondió,
        * o al resultado si los dos terminaron. Nunca crea otro jugador
        * ni ocupa el lugar de la pareja. */
+      // Entra a la sala según su estado: a responder, a esperar o
+      // al resultado. Sirve igual al retomar que al recuperar.
+      async function enterRoom(r) {
+        state.code = r.code; state.playerId = r.playerId; state.myName = r.name;
+        // La clave se deriva del código guardado y la sal de la
+        // sala; sin ella no se pueden descifrar las respuestas.
+        await ensureRoomKey(r.code, r.salt);
+        saveRoomLocal(r);
+        if (r.bothDone) {
+          await loadComparisonAndRender();
+        } else if (r.done) {
+          show("waitScreen");
+          renderWait({ players: r.players });
+          startPolling();
+        } else {
+          startQuiz();
+        }
+      }
       async function resumeSession() {
         var code = localStorage.getItem("cq-room");
         var playerId = localStorage.getItem("cq-player");
@@ -750,24 +843,17 @@
             method: "POST", headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ playerId: playerId })
           });
-          state.code = r.code; state.playerId = r.playerId; state.myName = r.name;
-          // La clave se deriva del código guardado y la sal de la
-          // sala; sin ella no se pueden descifrar las respuestas.
-          await ensureRoomKey(r.code, r.salt);
-          if (r.bothDone) {
-            await loadComparisonAndRender();
-          } else if (r.done) {
-            show("waitScreen");
-            renderWait({ players: r.players });
-            startPolling();
-          } else {
-            startQuiz();
-          }
+          await enterRoom(r);
           return true;
         } catch (e) {
-          localStorage.removeItem("cq-room");
-          localStorage.removeItem("cq-player");
-          localStorage.removeItem("cq-name");
+          // La sala no está en el servidor (reinicio o sueño del
+          // servicio): se reconstruye desde lo guardado en el
+          // teléfono antes de darla por perdida.
+          var restored = await restoreRoom();
+          if (restored) {
+            try { await enterRoom(restored); return true; } catch (e2) {}
+          }
+          clearRoomLocal();
           // La sala guardada ya no existe: si hoy tampoco hay tema,
           // la tarjeta de medianoche cubre la página hasta medianoche.
           if (noThemeToday) showMidnightOverlay();
@@ -791,7 +877,7 @@
         } else { fail(); }
       });
 
-      document.getElementById("startBtn").addEventListener("click", startQuiz);
+      document.getElementById("startBtn").addEventListener("click", function () { startQuiz(); });
 
       /* ---------- Cuestionario ---------- */
       var heartsSvg = '<svg width="86" height="86" viewBox="0 0 24 24" fill="#ffffff" aria-hidden="true"><path d="M12 21s-7.5-4.9-10-9.3C.4 8.6 2.3 5 5.7 5c2 0 3.4 1.1 4.3 2.4h4c.9-1.3 2.3-2.4 4.3-2.4 3.4 0 5.3 3.6 3.7 6.7C19.5 16.1 12 21 12 21z" opacity=".55" transform="scale(.62) translate(2 6)"/><path d="M12 21s-7.5-4.9-10-9.3C.4 8.6 2.3 5 5.7 5c2 0 3.4 1.1 4.3 2.4C10.9 6.1 12.3 5 14.3 5c3.4 0 5.3 3.6 3.7 6.7C19.5 16.1 12 21 12 21z" transform="scale(.45) translate(14 12)"/></svg>';
@@ -806,11 +892,12 @@
         state.themeIndex = r.themeIndex;
         state.themeName = r.themeName;
         state.questions = r.questions;
+        saveRoomLocal({ date: r.date, themeIndex: r.themeIndex });
         document.getElementById("themeName").textContent = r.themeName;
         return r;
       }
 
-      function startQuiz() {
+      function startQuiz(retried) {
         loadRoomQuestions().then(function () {
           // Si había un avance guardado de esta sala, se retoma tal cual.
           var draft = loadDraft();
@@ -818,7 +905,15 @@
           buildQuiz();
           if (draft) state.questions.forEach(function (_, qi) { refreshCard(qi); });
           show("quizScreen");
-        }).catch(function (e) { setRoomMsg(e.message); });
+        }).catch(async function (e) {
+          // La sala desapareció (reinicio del servicio): se
+          // recupera desde el teléfono y se reintenta una vez.
+          if (!retried && /no existe o ya caducó|No perteneces/.test(e.message)) {
+            var r = await restoreRoom();
+            if (r) { startQuiz(true); return; }
+          }
+          setRoomMsg(e.message);
+        });
       }
 
       function buildQuiz() {
@@ -927,10 +1022,24 @@
         try {
           // Las respuestas se cifran en el teléfono antes de enviarse.
           const packed = encryptAnswers(state.answers);
-          await api("/api/rooms/" + encodeURIComponent(state.code) + "/answers", {
-            method: "POST", headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ playerId: state.playerId, themeIndex: state.themeIndex, answers: packed })
-          });
+          // Se guardan cifradas en el teléfono: si el servicio se
+          // reinicia, la sala se recupera con ellas tal cual.
+          try {
+            localStorage.setItem("cq-my-answers", packed);
+            localStorage.setItem("cq-submitted", "1");
+          } catch (e2) {}
+          try {
+            await api("/api/rooms/" + encodeURIComponent(state.code) + "/answers", {
+              method: "POST", headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ playerId: state.playerId, themeIndex: state.themeIndex, answers: packed })
+            });
+          } catch (e) {
+            // La sala desapareció (reinicio del servicio): se
+            // reconstruye desde el teléfono, con las respuestas.
+            if (!/no existe o ya caducó|No perteneces/.test(e.message)) throw e;
+            var r = await restoreRoom();
+            if (!r) throw e;
+          }
           sendMsg.textContent = "";
           clearDraft(); // ya enviadas: el avance guardado sobra
           show("waitScreen");
@@ -951,21 +1060,60 @@
         if (state.pollTimer) { clearInterval(state.pollTimer); state.pollTimer = null; }
       }
 
+      async function finishWait() {
+        stopPolling();
+        justFinished = true;
+        notifyPartnerDone();
+        try { await loadComparisonAndRender(); }
+        catch (e) {
+          var waitMsg = document.getElementById("waitMsg");
+          waitMsg.textContent = e.message;
+          waitMsg.className = "msg err";
+          show("waitScreen");
+          startPolling();
+        }
+      }
       async function pollOnce() {
         var waitMsg = document.getElementById("waitMsg");
         try {
-          const st = await api("/api/rooms/" + encodeURIComponent(state.code));
-          renderWait(st);
-          if (st.bothDone) {
-            stopPolling();
-            justFinished = true;
-            notifyPartnerDone();
-            await loadComparisonAndRender();
+          // Se consulta con resume: dice si sigo en la sala y si ya
+          // respondí, sin contar como intento fallido.
+          const st = await api("/api/rooms/" + encodeURIComponent(state.code) + "/resume", {
+            method: "POST", headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ playerId: state.playerId })
+          });
+          if (!st.done && localStorage.getItem("cq-submitted")) {
+            // El servicio se reinició y mis respuestas se perdieron
+            // del servidor: me re-registro y las reenvío desde lo
+            // guardado en el teléfono.
+            var r0 = await restoreRoom();
+            if (r0) {
+              renderWait({ players: r0.players });
+              if (r0.bothDone) await finishWait();
+              return;
+            }
           }
+          renderWait({ players: st.players });
+          if (st.bothDone) await finishWait();
         } catch (e) {
+          if (/no existe o ya caducó|Ya no estás/.test(e.message)) {
+            // La sala desapareció (reinicio o sueño del servicio):
+            // se reconstruye desde el teléfono y se sigue esperando.
+            var r = await restoreRoom();
+            if (r) {
+              renderWait({ players: r.players });
+              waitMsg.textContent = "Se recuperó tu sala; tus respuestas siguen guardadas.";
+              waitMsg.className = "msg ok";
+              if (r.bothDone) await finishWait();
+              return;
+            }
+            waitMsg.textContent = e.message;
+            waitMsg.className = "msg err";
+            stopPolling();
+            return;
+          }
           waitMsg.textContent = e.message;
           waitMsg.className = "msg err";
-          if (/no existe o ya caducó/.test(e.message)) stopPolling();
         }
       }
 
@@ -1209,10 +1357,7 @@
             body: JSON.stringify({ playerId: state.playerId })
           }).catch(function () {});
         }
-        localStorage.removeItem("cq-room");
-        localStorage.removeItem("cq-player");
-        localStorage.removeItem("cq-name");
-        clearDraft();
+        clearRoomLocal();
         state.code = null; state.playerId = null; state.answers = [];
         document.getElementById("results").innerHTML = "";
         document.getElementById("quiz").innerHTML = "";
