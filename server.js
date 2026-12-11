@@ -43,8 +43,11 @@ app.set("trust proxy", 1); // en Render la IP real llega por X-Forwarded-For
  * Sin dependencias nuevas: se ponen a mano y antes que las rutas
  * y los archivos estáticos, así cubren también a libsodium.js.
  * La CSP admite 'unsafe-inline' porque la página usa un <script>
- * y un <style> en línea; aun así impide cargar guiones, estilos,
- * fuentes o datos de otros orígenes que no sean Google Fonts. */
+ * y un <style> en línea, y 'wasm-unsafe-eval' porque libsodium
+ * compila su módulo WebAssembly en el navegador (sin ese permiso
+ * Chrome bloquea la compilación y el cifrado puede no arrancar);
+ * aun así impide cargar guiones, estilos, fuentes o datos de
+ * otros orígenes que no sean Google Fonts. */
 app.use((req, res, next) => {
   res.setHeader("X-Content-Type-Options", "nosniff");
   res.setHeader("X-Frame-Options", "DENY");
@@ -54,7 +57,7 @@ app.use((req, res, next) => {
   res.setHeader(
     "Content-Security-Policy",
     "default-src 'self'; " +
-    "script-src 'self' 'unsafe-inline'; " +
+    "script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; " +
     "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; " +
     "font-src 'self' https://fonts.gstatic.com; " +
     "img-src 'self' data:; " +
