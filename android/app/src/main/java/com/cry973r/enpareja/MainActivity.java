@@ -68,6 +68,21 @@ public class MainActivity extends Activity {
         } else {
             webView.loadUrl(SERVICE_URL);
         }
+
+        Updater.checkOnLaunch(this);
+    }
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        if (intent != null && "com.cry973r.enpareja.INSTALL_RESULT".equals(intent.getAction())) {
+            int status = intent.getIntExtra(
+                    android.content.pm.PackageInstaller.EXTRA_STATUS, -1);
+            if (status == android.content.pm.PackageInstaller.STATUS_PENDING_USER_ACTION) {
+                Intent confirm = intent.getParcelableExtra(Intent.EXTRA_INTENT);
+                if (confirm != null) startActivity(confirm);
+            }
+        }
     }
 
     /** El servicio se queda dentro; WhatsApp y demás enlaces salen a su app. */

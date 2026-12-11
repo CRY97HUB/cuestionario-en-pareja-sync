@@ -1,0 +1,210 @@
+package com.cry973r.enpareja;
+
+import android.app.Activity;
+import android.app.AlertDialog;
+import android.app.PendingIntent;
+import android.content.Context;
+import android.content.Intent;
+import android.content.pm.PackageInfo;
+import android.content.pm.PackageInstaller;
+import android.net.Uri;
+import android.os.Build;
+import android.provider.Settings;
+import android.widget.Toast;
+
+import org.json.JSONObject;
+
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.nio.charset.StandardCharsets;
+
+/**
+ * Actualizaciones desde dentro de la app, con descarga diferencial:
+ * consulta update.json en la última Release de GitHub; si hay versión
+ * nueva y existe parche desde la versión instalada, descarga solo el
+ * parche y reconstruye el APK nuevo desde el instalado (verificado
+ * por SHA-256). Si algo falla, cae a la descarga completa.
+ */
+public final class Updater {
+
+    private static final String UPDATE_JSON =
+            "https://github.com/CRY97HUB/cuestionario-en-pareja-sync/releases/latest/download/update.json";
+    private static final long CHECK_INTERVAL_MS = 6L * 60 * 60 * 1000;
+
+    private Updater() {}
+
+    public static void checkOnLaunch(Activity activity) {
+        long last = activity.getSharedPreferences("updater", Context.MODE_PRIVATE)
+                .getLong("lastCheck", 0);
+        if (System.currentTimeMillis() - last < CHECK_INTERVAL_MS) return;
+        activity.getSharedPreferences("updater", Context.MODE_PRIVATE)
+                .edit().putLong("lastCheck", System.currentTimeMillis()).apply();
+        new Thread(new Runnable() {
+            @Override public void run() { check(activity, false); }
+        }).start();
+    }
+
+    private static void check(Activity activity, boolean manual) {
+        try {
+            JSONObject info = new JSONObject(new String(download(UPDATE_JSON), StandardCharsets.UTF_8));
+            int installed = installedVersionCode(activity);
+            int latest = info.getInt("versionCode");
+            if (latest <= installed) {
+                if (manual) toast(activity, "Ya tienes la última versión.");
+                return;
+            }
+            boolean canDelta = info.optInt("deltaFromVersionCode", -1) == installed
+                    && info.has("deltaUrl");
+            long bytes = canDelta ? info.optLong("deltaSize", 0) : info.optLong("apkSize", 0);
+            String msg = "Versión " + info.optString("versionName", "") + " disponible.\n"
+                    + (canDelta ? "Descarga diferencial: " : "Descarga: ")
+                    + Math.max(1, bytes / 1024) + " KB.";
+            final JSONObject infoFinal = info;
+            final boolean canDeltaFinal = canDelta;
+            activity.runOnUiThread(new Runnable() {
+                @Override public void run() {
+                    new AlertDialog.Builder(activity)
+                            .setTitle("Actualización de En pareja")
+                            .setMessage(msg)
+                            .setPositiveButton("Actualizar",
+                                    new android.content.DialogInterface.OnClickListener() {
+                                        @Override public void onClick(
+                                                android.content.DialogInterface d, int w) {
+                                            new Thread(new Runnable() {
+                                                @Override public void run() {
+                                                    downloadAndInstall(activity, infoFinal, canDeltaFinal);
+                                                }
+                                            }).start();
+                                        }
+                                    })
+                            .setNegativeButton("Ahora no", null)
+                            .show();
+                }
+            });
+        } catch (Exception e) {
+            if (manual) toast(activity, "No se pudo comprobar si hay actualización.");
+        }
+    }
+
+    private static void downloadAndInstall(Activity activity, JSONObject info, boolean canDelta) {
+        try {
+            toast(activity, "Descargando actualización…");
+            byte[] apk = null;
+            if (canDelta) {
+                try {
+                    byte[] patch = download(info.getString("deltaUrl"));
+                    if (DeltaApplier.sha256Hex(patch).equals(info.optString("deltaSha256"))) {
+                        byte[] oldApk = readFile(new File(
+                                activity.getApplicationInfo().sourceDir));
+                        byte[] rebuilt = DeltaApplier.apply(oldApk,
+                                new ByteArrayInputStream(patch));
+                        if (DeltaApplier.sha256Hex(rebuilt).equals(info.optString("apkSha256"))) {
+                            apk = rebuilt;
+                        }
+                    }
+                } catch (Exception ignored) {
+                    apk = null; // cae a la descarga completa
+                }
+            }
+            if (apk == null) {
+                apk = download(info.getString("apkUrl"));
+                if (!DeltaApplier.sha256Hex(apk).equals(info.optString("apkSha256"))) {
+                    toast(activity, "La descarga no verificó. Inténtalo de nuevo.");
+                    return;
+                }
+            }
+            install(activity, apk);
+        } catch (Exception e) {
+            toast(activity, "No se pudo descargar la actualización.");
+        }
+    }
+
+    private static void install(Activity activity, byte[] apk) throws Exception {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O
+                && !activity.getPackageManager().canRequestPackageInstalls()) {
+            activity.runOnUiThread(new Runnable() {
+                @Override public void run() {
+                    new AlertDialog.Builder(activity)
+                            .setTitle("Permiso para instalar")
+                            .setMessage("Para actualizarse sola, la app necesita permiso "
+                                    + "para instalar aplicaciones. Actívalo y vuelve a intentarlo.")
+                            .setPositiveButton("Abrir ajustes",
+                                    new android.content.DialogInterface.OnClickListener() {
+                                        @Override public void onClick(
+                                                android.content.DialogInterface d, int w) {
+                                            activity.startActivity(new Intent(
+                                                    Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                                                    Uri.parse("package:" + activity.getPackageName())));
+                                        }
+                                    })
+                            .setNegativeButton("Ahora no", null)
+                            .show();
+                }
+            });
+            return;
+        }
+        PackageInstaller installer = activity.getPackageManager().getPackageInstaller();
+        PackageInstaller.SessionParams params = new PackageInstaller.SessionParams(
+                PackageInstaller.SessionParams.MODE_FULL_INSTALL);
+        params.setAppPackageName(activity.getPackageName());
+        int sessionId = installer.createSession(params);
+        try (PackageInstaller.Session session = installer.openSession(sessionId)) {
+            try (OutputStream out = session.openWrite("en-pareja.apk", 0, apk.length)) {
+                out.write(apk);
+                session.fsync(out);
+            }
+            Intent intent = new Intent(activity, MainActivity.class)
+                    .setAction("com.cry973r.enpareja.INSTALL_RESULT");
+            PendingIntent pending = PendingIntent.getActivity(activity, sessionId, intent,
+                    PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_MUTABLE);
+            session.commit(pending.getIntentSender());
+        }
+    }
+
+    private static int installedVersionCode(Activity activity) throws Exception {
+        PackageInfo info = activity.getPackageManager()
+                .getPackageInfo(activity.getPackageName(), 0);
+        return (int) (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P
+                ? info.getLongVersionCode() : info.versionCode);
+    }
+
+    private static byte[] download(String url) throws Exception {
+        HttpURLConnection conn = (HttpURLConnection) new URL(url).openConnection();
+        conn.setInstanceFollowRedirects(true);
+        conn.setConnectTimeout(15000);
+        conn.setReadTimeout(60000);
+        try (InputStream in = conn.getInputStream();
+             ByteArrayOutputStream out = new ByteArrayOutputStream()) {
+            byte[] buf = new byte[8192];
+            int n;
+            while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
+            return out.toByteArray();
+        } finally {
+            conn.disconnect();
+        }
+    }
+
+    private static byte[] readFile(File file) throws Exception {
+        try (InputStream in = new FileInputStream(file);
+             ByteArrayOutputStream out = new ByteArrayOutputStream()) {
+            byte[] buf = new byte[8192];
+            int n;
+            while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
+            return out.toByteArray();
+        }
+    }
+
+    private static void toast(final Activity activity, final String text) {
+        activity.runOnUiThread(new Runnable() {
+            @Override public void run() {
+                Toast.makeText(activity, text, Toast.LENGTH_LONG).show();
+            }
+        });
+    }
+}
