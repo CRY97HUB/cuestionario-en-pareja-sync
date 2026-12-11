@@ -16,11 +16,12 @@ const path = require("path");
 const THEMES = require("./themes");
 
 const app = express();
+app.set("trust proxy", 1); // en Render la IP real llega por X-Forwarded-For
 app.use(express.json({ limit: "64kb" }));
 app.use(express.static(path.join(__dirname, "public")));
 
 const PORT = process.env.PORT || 3000;
-const ROOM_TTL_MS = 24 * 60 * 60 * 1000; // 24 h
+const ROOM_TTL_MS = 24 * 60 * 60 * 1000; // 24 h: solo limpieza de salas abandonadas; la sala termina cuando los dos pulsan Terminar
 const DEPENDS = 16;
 
 /* ---------- Día y tema (igual que la versión estática) ---------- */
@@ -66,7 +67,40 @@ setInterval(() => {
   for (const [code, room] of rooms) {
     if (now - room.createdAt > ROOM_TTL_MS) rooms.delete(code);
   }
+  for (const [ip, rec] of failsByIp) {
+    if (rec.blockedUntil && now >= rec.blockedUntil) failsByIp.delete(ip);
+  }
 }, 10 * 60 * 1000);
+
+/* ---------- Límite de intentos (máximo 3 fallos) ----------
+ * Protege contra adivinar códigos de sala a fuerza bruta: tras 3
+ * intentos fallidos desde la misma IP, se bloquea 15 minutos.
+ * El contador se reinicia al entrar bien en una sala. Como todo
+ * vive en memoria, un reinicio del servicio borra los bloqueos. */
+const MAX_FAILS = 3;
+const BLOCK_MS = 15 * 60 * 1000; // 15 minutos
+const failsByIp = new Map(); // ip -> { fails, blockedUntil }
+
+function clientIp(req) {
+  return req.ip || "desconocida";
+}
+function isBlocked(ip) {
+  const rec = failsByIp.get(ip);
+  if (!rec) return false;
+  if (rec.blockedUntil && Date.now() < rec.blockedUntil) return true;
+  if (rec.blockedUntil) failsByIp.delete(ip);
+  return false;
+}
+function recordFail(ip) {
+  const rec = failsByIp.get(ip) || { fails: 0, blockedUntil: 0 };
+  rec.fails += 1;
+  if (rec.fails >= MAX_FAILS) rec.blockedUntil = Date.now() + BLOCK_MS;
+  failsByIp.set(ip, rec);
+  return rec;
+}
+function clearFails(ip) {
+  failsByIp.delete(ip);
+}
 
 function roomState(room) {
   return {
@@ -161,20 +195,38 @@ app.post("/api/rooms", (req, res) => {
 
 // Unirse a una sala: { name } -> { playerId, date, themeName }
 app.post("/api/rooms/:code/join", (req, res) => {
+  const ip = clientIp(req);
+  if (isBlocked(ip)) {
+    return res.status(429).json({ error: "Demasiados intentos fallidos. Espera 15 minutos antes de volver a intentarlo." });
+  }
   const room = getRoom(req.params.code);
-  if (!room) return res.status(404).json({ error: "Esa sala no existe o ya caducó. Pide el código de hoy a tu pareja." });
+  if (!room) {
+    const rec = recordFail(ip);
+    if (rec.fails >= MAX_FAILS) {
+      return res.status(429).json({ error: "Demasiados intentos fallidos. Espera 15 minutos antes de volver a intentarlo." });
+    }
+    return res.status(404).json({ error: "Esa sala no existe o ya caducó. Pide el código de hoy a tu pareja. Te queda" + (MAX_FAILS - rec.fails === 1 ? "" : "n") + " " + (MAX_FAILS - rec.fails) + " intento" + (MAX_FAILS - rec.fails === 1 ? "" : "s") + "." });
+  }
   if (room.players.length >= 2) return res.status(409).json({ error: "Esa sala ya tiene dos personas." });
   const name = String((req.body && req.body.name) || "").trim().slice(0, 30);
   if (!name) return res.status(400).json({ error: "Escribe tu nombre para unirte a la sala." });
   const playerId = makeId();
   room.players.push({ id: playerId, name, answers: null });
+  clearFails(ip);
   res.json({ code: room.code, playerId, date: room.date, themeName: THEMES[room.themeIndex].name });
 });
 
 // Estado de la sala: quién ya respondió.
 app.get("/api/rooms/:code", (req, res) => {
+  const ip = clientIp(req);
+  if (isBlocked(ip)) {
+    return res.status(429).json({ error: "Demasiados intentos fallidos. Espera 15 minutos antes de volver a intentarlo." });
+  }
   const room = getRoom(req.params.code);
-  if (!room) return res.status(404).json({ error: "Esa sala no existe o ya caducó." });
+  if (!room) {
+    recordFail(ip);
+    return res.status(404).json({ error: "Esa sala no existe o ya caducó." });
+  }
   res.json(roomState(room));
 });
 
@@ -189,6 +241,19 @@ app.post("/api/rooms/:code/answers", (req, res) => {
   }
   player.answers = req.body.answers.slice();
   res.json({ ok: true, ...roomState(room) });
+});
+
+// Salir de la sala (botón Terminar): quita al jugador; si no queda
+// nadie, la sala se borra. La sala dura hasta que cada uno pulsa
+// Terminar; las 24 h solo limpian salas abandonadas sin terminar.
+app.post("/api/rooms/:code/leave", (req, res) => {
+  const room = getRoom(req.params.code);
+  if (!room) return res.status(404).json({ error: "Esa sala no existe o ya caducó." });
+  const idx = room.players.findIndex((p) => p.id === (req.body && req.body.playerId));
+  if (idx === -1) return res.status(403).json({ error: "No perteneces a esta sala." });
+  room.players.splice(idx, 1);
+  if (room.players.length === 0) rooms.delete(room.code);
+  res.json({ ok: true });
 });
 
 // Comparativa: solo cuando ambos respondieron. ?playerId=...
