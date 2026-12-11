@@ -334,7 +334,7 @@
       "use strict";
       var DEPENDS = 16;
       var state = {
-        code: null, playerId: null, myName: "", date: "", themeName: "",
+        code: null, playerId: null, myName: "", date: "", themeName: "", themeIndex: null,
         questions: [], answers: [], pollTimer: null
       };
 
@@ -369,7 +369,11 @@
         return data;
       }
 
-      /* ---------- Cargar preguntas de hoy desde el servidor ---------- */
+      /* ---------- Cargar preguntas de hoy desde el servidor ----------
+       * Solo para mostrar el tema del día en la pantalla inicial.
+       * El cuestionario de la partida NO sale de aquí: sale de la
+       * sala (loadRoomQuestions), para que los dos respondan
+       * exactamente las preguntas del tema de su sala. */
       async function loadToday() {
         const t = await api("/api/today");
         state.date = t.date;
@@ -494,14 +498,26 @@
       /* ---------- Cuestionario ---------- */
       var heartsSvg = '<svg width="86" height="86" viewBox="0 0 24 24" fill="#ffffff" aria-hidden="true"><path d="M12 21s-7.5-4.9-10-9.3C.4 8.6 2.3 5 5.7 5c2 0 3.4 1.1 4.3 2.4h4c.9-1.3 2.3-2.4 4.3-2.4 3.4 0 5.3 3.6 3.7 6.7C19.5 16.1 12 21 12 21z" opacity=".55" transform="scale(.62) translate(2 6)"/><path d="M12 21s-7.5-4.9-10-9.3C.4 8.6 2.3 5 5.7 5c2 0 3.4 1.1 4.3 2.4C10.9 6.1 12.3 5 14.3 5c3.4 0 5.3 3.6 3.7 6.7C19.5 16.1 12 21 12 21z" transform="scale(.45) translate(14 12)"/></svg>';
 
+      /* ---------- Preguntas de LA SALA ----------
+       * Fuente única del cuestionario de la partida: el servidor
+       * devuelve las preguntas del tema guardado en la sala, así
+       * los dos responden el mismo tema aunque el día cambie. */
+      async function loadRoomQuestions() {
+        const r = await api("/api/rooms/" + encodeURIComponent(state.code) + "/questions?playerId=" + encodeURIComponent(state.playerId));
+        state.date = r.date;
+        state.themeIndex = r.themeIndex;
+        state.themeName = r.themeName;
+        state.questions = r.questions;
+        document.getElementById("themeName").textContent = r.themeName;
+        return r;
+      }
+
       function startQuiz() {
-        if (!state.questions.length) {
-          loadToday().then(startQuiz).catch(function (e) { setRoomMsg(e.message); });
-          return;
-        }
-        state.answers = state.questions.map(function () { return 0; });
-        buildQuiz();
-        show("quizScreen");
+        loadRoomQuestions().then(function () {
+          state.answers = state.questions.map(function () { return 0; });
+          buildQuiz();
+          show("quizScreen");
+        }).catch(function (e) { setRoomMsg(e.message); });
       }
 
       function buildQuiz() {
@@ -608,7 +624,7 @@
         try {
           await api("/api/rooms/" + encodeURIComponent(state.code) + "/answers", {
             method: "POST", headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ playerId: state.playerId, answers: state.answers })
+            body: JSON.stringify({ playerId: state.playerId, themeIndex: state.themeIndex, answers: state.answers })
           });
           sendMsg.textContent = "";
           show("waitScreen");
