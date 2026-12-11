@@ -383,8 +383,17 @@
         return t;
       }
       loadToday().catch(function (e) {
-        document.getElementById("roomMsg").textContent = "No se pudo cargar el cuestionario: " + e.message;
-        document.getElementById("roomMsg").className = "msg err";
+        // Sin tema hoy (p. ej. antes del primer lote): no es un error de
+        // conexión, así que se avisa en tono normal y se dice cuándo
+        // llega el nuevo tema: a medianoche.
+        if (e.message.indexOf("Hoy no hay cuestionario") === 0) {
+          document.getElementById("themeName").textContent = "Próximo tema a medianoche";
+          document.getElementById("roomMsg").textContent = e.message;
+          document.getElementById("roomMsg").className = "msg";
+        } else {
+          document.getElementById("roomMsg").textContent = "No se pudo cargar el cuestionario: " + e.message;
+          document.getElementById("roomMsg").className = "msg err";
+        }
       });
 
       /* ---------- Pantalla de sala ---------- */
