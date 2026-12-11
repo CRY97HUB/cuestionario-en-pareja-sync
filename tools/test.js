@@ -161,6 +161,10 @@ async function playRoom(room, join, ansA, ansB, fns, state) {
   check("la página envía X-Frame-Options: DENY", home.headers.get("x-frame-options") === "DENY");
   const statsH = await raw("/api/stats");
   check("/api/stats también lleva las cabeceras", (statsH.headers.get("content-security-policy") || "").includes("default-src 'self'"));
+  const manifest = await api("/manifest.json");
+  check("manifiesto de la app instalable", manifest.name === "Cuestionario en pareja" && manifest.display === "standalone" && manifest.icons.length >= 2);
+  const sw = await raw("/sw.js");
+  check("service worker servido", sw.status === 200, "HTTP " + sw.status);
 
   console.log("== Límite de 3 intentos fallidos ==");
   const wrong = "ZZZZZZZZ";
