@@ -363,6 +363,15 @@ app.post("/api/rooms/:code/join", (req, res) => {
     }
     return res.status(404).json({ error: "Esa sala no existe o ya caducó. Pide el código de hoy a tu pareja. Te queda" + (MAX_FAILS - rec.fails === 1 ? "" : "n") + " " + (MAX_FAILS - rec.fails) + " intento" + (MAX_FAILS - rec.fails === 1 ? "" : "s") + "." });
   }
+  // Si quien se une ya tiene su lugar en la sala (recargó la
+  // página o se perdió la respuesta al unirse), se le devuelve su
+  // mismo lugar en vez de decirle que la sala está llena. El
+  // playerId es su credencial: sin él no hay lugar que devolver.
+  const existing = room.players.find((p) => p.id === (req.body && req.body.playerId));
+  if (existing) {
+    clearFails(ip);
+    return res.json({ code: room.code, playerId: existing.id, salt: room.salt, date: room.date, themeIndex: room.themeIndex, themeName: themeForRoom(room).name });
+  }
   if (room.players.length >= 2) return res.status(409).json({ error: "Esa sala ya tiene dos personas." });
   const name = String((req.body && req.body.name) || "").trim().slice(0, 30);
   if (!name) return res.status(400).json({ error: "Escribe tu nombre para unirte a la sala." });
