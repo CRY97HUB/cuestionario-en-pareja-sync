@@ -92,7 +92,7 @@
         font-weight: 700; letter-spacing: .03em;
       }
       input.text-input:focus { outline: 2px solid var(--violet); outline-offset: 1px; }
-      input.text-input.code { text-transform: uppercase; text-align: center; font-size: 1.3rem; letter-spacing: .3em; font-family: "Baloo 2", monospace; }
+      input.text-input.code { text-align: center; font-size: 1.3rem; letter-spacing: .3em; font-family: "Baloo 2", monospace; }
       .btn {
         display: inline-flex; align-items: center; justify-content: center; gap: 9px;
         border: 0; border-radius: 16px; padding: 15px 22px; min-height: 56px;
@@ -291,7 +291,7 @@
 
           <div class="divider">o únete con un código</div>
           <label class="field-label" for="codeInput">Código de la sala</label>
-          <input class="text-input code" id="codeInput" type="text" maxlength="4" placeholder="ABCD" autocomplete="off" autocapitalize="characters" spellcheck="false" />
+          <input class="text-input code" id="codeInput" type="text" maxlength="8" placeholder="8 caracteres" autocomplete="off" autocapitalize="off" spellcheck="false" />
           <div class="btn-row">
             <button class="btn ghost" id="joinBtn">Unirme a la sala</button>
           </div>
@@ -364,6 +364,11 @@
       <footer>Un cuestionario nuevo cada día. La sala termina cuando los dos pulsan Terminar; si se abandona, caduca a las 24 horas y nada queda guardado en ningún servidor después.</footer>
     </div>
 
+    <!-- libsodium (vendored): aporta ChaCha20-Poly1305, que el
+         cifrado propio del navegador (WebCrypto) no incluye. Debe
+         cargarse antes del script principal. -->
+    <script src="libsodium.js"></script>
+    <script src="libsodium-wrappers.js"></script>
     <script>
       "use strict";
       var DEPENDS = 16;
@@ -431,6 +436,120 @@
         return data;
       }
 
+      /* ---------- Cifrado de extremo a extremo (ChaCha20-Poly1305) ----------
+       * Las respuestas se cifran EN EL TELÉFONO antes de enviarse:
+       * el servidor solo guarda un texto cifrado que no puede leer.
+       * La clave se deriva del código de sala (8 caracteres) con
+       * PBKDF2-SHA256 (600.000 iteraciones, recomendación OWASP) y
+       * la sal de la sala, que el servidor guarda y comparte: la
+       * sal NO es secreta, solo evita que dos salas con el mismo
+       * código deriven la misma clave. Cada envío usa un nonce
+       * nuevo de 12 bytes; el paquete guardado es base64 con el
+       * nonce delante del cifrado (nonce + cifrado + etiqueta).
+       * libsodium aporta ChaCha20-Poly1305 (WebCrypto no lo
+       * incluye) y detecta cualquier manipulación al descifrar.
+       * La clave vive SOLO en memoria: nunca se guarda en
+       * localStorage; al reabrir la página se deriva de nuevo
+       * con el código guardado y la sal de la sala. */
+      var roomKey = null; // Uint8Array de 32 bytes, solo en memoria
+      var roomKeySalt = null;
+      async function ensureRoomKey(code, saltB64) {
+        if (roomKey && roomKeySalt === saltB64) return roomKey;
+        if (typeof window.sodium === "undefined") {
+          throw new Error("No se pudo cargar el cifrado. Recarga la página.");
+        }
+        await sodium.ready;
+        var salt = sodium.from_base64(saltB64, sodium.base64_variants.ORIGINAL);
+        var keyMaterial = await crypto.subtle.importKey(
+          "raw", new TextEncoder().encode(code), "PBKDF2", false, ["deriveBits"]);
+        var bits = await crypto.subtle.deriveBits(
+          { name: "PBKDF2", salt: salt, iterations: 600000, hash: "SHA-256" },
+          keyMaterial, 256);
+        roomKey = new Uint8Array(bits);
+        roomKeySalt = saltB64;
+        return roomKey;
+      }
+      function encryptAnswers(answers) {
+        if (!roomKey) throw new Error("Falta la clave de la sala. Vuelve a entrar con el código.");
+        var nonce = sodium.randombytes_buf(12);
+        var msg = sodium.from_string(JSON.stringify(answers));
+        var ct = sodium.crypto_aead_chacha20poly1305_ietf_encrypt(msg, null, null, nonce, roomKey);
+        var packed = new Uint8Array(nonce.length + ct.length);
+        packed.set(nonce, 0);
+        packed.set(ct, nonce.length);
+        return sodium.to_base64(packed, sodium.base64_variants.ORIGINAL);
+      }
+      function decryptAnswers(packedB64) {
+        if (!roomKey) throw new Error("Falta la clave de la sala. Vuelve a entrar con el código.");
+        var packed = sodium.from_base64(packedB64, sodium.base64_variants.ORIGINAL);
+        var nonce = packed.slice(0, 12);
+        var ct = packed.slice(12);
+        var pt = sodium.crypto_aead_chacha20poly1305_ietf_decrypt(null, ct, null, nonce, roomKey);
+        return JSON.parse(sodium.to_string(pt));
+      }
+      function validAnswersLocal(values) {
+        if (!Array.isArray(values) || values.length !== 10) return false;
+        return values.every(function (v) { return Number.isInteger(v) && v >= 1 && v <= 16; });
+      }
+
+      /* ---------- Comparativa en local ----------
+       * El servidor ya no calcula la comparativa (no puede: no
+       * descifra las respuestas). Cada teléfono descifra las dos
+       * respuestas con la clave de la sala y compara aquí, con la
+       * misma lógica de siempre: igual = perfecta; comparten al
+       * menos una respuesta y ninguna es «Depende» = parcial. */
+      function compareValuesLocal(a, b) {
+        if (a === b) return "perfect";
+        if (a !== DEPENDS && b !== DEPENDS && (a & b) !== 0) return "partial";
+        return "none";
+      }
+      function labelsForLocal(qi, val) {
+        if (val === DEPENDS) return ["Depende"];
+        var out = [];
+        state.questions[qi].o.forEach(function (label, oi) {
+          if (val & (1 << oi)) out.push(label);
+        });
+        return out;
+      }
+      function buildComparisonLocal(cmp, myAnswers, partnerAnswers) {
+        var counts = { perfect: 0, partial: 0, none: 0 };
+        var results = state.questions.map(function (item, qi) {
+          var mine = myAnswers[qi], theirs = partnerAnswers[qi];
+          var kind = compareValuesLocal(mine, theirs);
+          counts[kind]++;
+          return {
+            n: qi + 1, q: item.q, kind: kind,
+            mine: labelsForLocal(qi, mine),
+            theirs: labelsForLocal(qi, theirs),
+            shared: kind === "partial" ? labelsForLocal(qi, mine & theirs) : []
+          };
+        });
+        return {
+          code: cmp.code, date: cmp.date, themeName: cmp.themeName,
+          me: cmp.me, partner: cmp.partner,
+          perfect: counts.perfect, partial: counts.partial, none: counts.none,
+          score: counts.perfect + counts.partial,
+          percent: (counts.perfect + counts.partial) * 10,
+          results: results
+        };
+      }
+      // Trae los dos textos cifrados, los descifra y muestra el resultado.
+      async function loadComparisonAndRender() {
+        if (!state.questions.length) await loadRoomQuestions();
+        const cmp = await api("/api/rooms/" + encodeURIComponent(state.code) + "/compare?playerId=" + encodeURIComponent(state.playerId));
+        var myAnswers, partnerAnswers;
+        try {
+          myAnswers = decryptAnswers(cmp.myCipher);
+          partnerAnswers = decryptAnswers(cmp.partnerCipher);
+        } catch (e) {
+          throw new Error("No se pudieron descifrar las respuestas. Vuelve a entrar a la sala con el código.");
+        }
+        if (!validAnswersLocal(myAnswers) || !validAnswersLocal(partnerAnswers)) {
+          throw new Error("No se pudieron descifrar las respuestas. Vuelve a entrar a la sala con el código.");
+        }
+        renderResults(buildComparisonLocal(cmp, myAnswers, partnerAnswers));
+      }
+
       /* ---------- Cargar preguntas de hoy desde el servidor ----------
        * Solo para mostrar el tema del día en la pantalla inicial.
        * El cuestionario de la partida NO sale de aquí: sale de la
@@ -469,13 +588,14 @@
         roomMsg.className = "msg " + (ok ? "ok" : "err");
       }
 
-      // Si el enlace trae ?room=XXXX, prellenar el código.
+      // Si el enlace trae ?room=XXXXXXXX, prellenar el código.
+      // El código es sensible a mayúsculas y minúsculas: no se toca.
       var params = new URLSearchParams(location.search);
-      var preCode = (params.get("room") || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
+      var preCode = (params.get("room") || "").trim().slice(0, 8);
       if (preCode) document.getElementById("codeInput").value = preCode;
 
       function roomLink(code) {
-        return location.origin + location.pathname + "?room=" + code;
+        return location.origin + location.pathname + "?room=" + encodeURIComponent(code);
       }
 
       document.getElementById("createBtn").addEventListener("click", async function () {
@@ -488,6 +608,9 @@
             body: JSON.stringify({ name: name })
           });
           state.code = r.code; state.playerId = r.playerId; state.myName = name;
+          // Derivar la clave de cifrado de la sala (código + sal)
+          // antes de mostrar la pantalla para compartir.
+          await ensureRoomKey(r.code, r.salt);
           localStorage.setItem("cq-room", r.code);
           localStorage.setItem("cq-player", r.playerId);
           localStorage.setItem("cq-name", name);
@@ -500,9 +623,11 @@
 
       document.getElementById("joinBtn").addEventListener("click", async function () {
         var name = document.getElementById("nameInput").value.trim();
-        var code = document.getElementById("codeInput").value.trim().toUpperCase();
+        // El código es sensible a mayúsculas y minúsculas: no se toca.
+        var code = document.getElementById("codeInput").value.trim();
         if (!name) { setRoomMsg("Escribe tu nombre primero."); return; }
         if (!code) { setRoomMsg("Escribe el código de la sala."); return; }
+        if (code.length !== 8) { setRoomMsg("El código tiene 8 caracteres."); return; }
         setRoomMsg("");
         // Si ya tengo un lugar guardado en esta sala, lo retomo en vez de crear otro.
         if (localStorage.getItem("cq-room") === code && localStorage.getItem("cq-player")) {
@@ -514,6 +639,7 @@
             body: JSON.stringify({ name: name })
           });
           state.code = r.code; state.playerId = r.playerId; state.myName = name;
+          await ensureRoomKey(r.code, r.salt);
           localStorage.setItem("cq-room", r.code);
           localStorage.setItem("cq-player", r.playerId);
           localStorage.setItem("cq-name", name);
@@ -537,9 +663,11 @@
             body: JSON.stringify({ playerId: playerId })
           });
           state.code = r.code; state.playerId = r.playerId; state.myName = r.name;
+          // La clave se deriva del código guardado y la sal de la
+          // sala; sin ella no se pueden descifrar las respuestas.
+          await ensureRoomKey(r.code, r.salt);
           if (r.bothDone) {
-            const cmp = await api("/api/rooms/" + encodeURIComponent(state.code) + "/compare?playerId=" + encodeURIComponent(state.playerId));
-            renderResults(cmp);
+            await loadComparisonAndRender();
           } else if (r.done) {
             show("waitScreen");
             renderWait({ players: r.players });
@@ -700,9 +828,11 @@
         sendMsg.textContent = "Enviando tus respuestas…";
         sendMsg.className = "msg";
         try {
+          // Las respuestas se cifran en el teléfono antes de enviarse.
+          const packed = encryptAnswers(state.answers);
           await api("/api/rooms/" + encodeURIComponent(state.code) + "/answers", {
             method: "POST", headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ playerId: state.playerId, themeIndex: state.themeIndex, answers: state.answers })
+            body: JSON.stringify({ playerId: state.playerId, themeIndex: state.themeIndex, answers: packed })
           });
           sendMsg.textContent = "";
           show("waitScreen");
@@ -730,8 +860,7 @@
           renderWait(st);
           if (st.bothDone) {
             stopPolling();
-            const cmp = await api("/api/rooms/" + encodeURIComponent(state.code) + "/compare?playerId=" + encodeURIComponent(state.playerId));
-            renderResults(cmp);
+            await loadComparisonAndRender();
           }
         } catch (e) {
           waitMsg.textContent = e.message;
