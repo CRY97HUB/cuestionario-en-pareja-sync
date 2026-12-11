@@ -20,7 +20,6 @@
 
 const express = require("express");
 const path = require("path");
-const THEMES = require("./themes");
 
 const app = express();
 app.set("trust proxy", 1); // en Render la IP real llega por X-Forwarded-For
@@ -31,39 +30,40 @@ const PORT = process.env.PORT || 3000;
 const ROOM_TTL_MS = 24 * 60 * 60 * 1000; // 24 h: solo limpieza de salas abandonadas; la sala termina cuando los dos pulsan Terminar
 const DEPENDS = 16;
 
-/* ---------- Lotes de temas por año ----------
- * Cada año lleva un lote nuevo de temas (365 en año común, 366
- * en bisiesto), generado con tools/generar_lote.py y guardado en
- * themes-<año>.js, en orden de día (posición N = día N del año).
- * Si un año no tiene lote, se usa el banco base (themes.js) con
- * su orden barajado por año. */
-const themesCache = new Map(); // año -> array de temas
-function daysInYear(year) {
-  return (year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0)) ? 366 : 365;
-}
-function themesForYear(year) {
-  if (themesCache.has(year)) return themesCache.get(year);
-  let list = THEMES;
+/* ---------- Lotes de temas por mes ----------
+ * Cada mes lleva un lote nuevo de temas, con tantos temas como
+ * días tenga ese mes (31, 28/29, 30...), generado con
+ * tools/generar_lote_mensual.py y guardado en themes-AAAA-MM.js,
+ * en orden de día. Ningún tema se repite en ningún mes ni año.
+ * El lote de diciembre de 2026 está escrito a mano (21 temas,
+ * días 11-31; los días 1-10 no tienen tema). Si un mes no tiene
+ * lote, ese día no hay cuestionario (503), no se inventa ninguno. */
+const themesCache = new Map(); // "AAAA-MM" -> { startDay, themes } o null
+function themesForMonth(year, month) {
+  const key = year + "-" + String(month).padStart(2, "0");
+  if (themesCache.has(key)) return themesCache.get(key);
+  let batch = null;
   try {
-    const batch = require("./themes-" + year + ".js");
-    if (Array.isArray(batch) && batch.length === daysInYear(year)) list = batch;
-  } catch (e) { /* sin lote para ese año: banco base */ }
-  themesCache.set(year, list);
-  return list;
+    const loaded = require("./themes-" + key + ".js");
+    if (Array.isArray(loaded)) batch = { startDay: 1, themes: loaded };
+    else if (loaded && Array.isArray(loaded.themes)) batch = loaded;
+  } catch (e) { /* sin lote para ese mes */ }
+  themesCache.set(key, batch);
+  return batch;
 }
 function themeForRoom(room) {
   const year = parseInt(room.date.slice(0, 4), 10);
-  return themesForYear(year)[room.themeIndex];
+  const month = parseInt(room.date.slice(4, 6), 10);
+  const batch = themesForMonth(year, month);
+  if (!batch || !batch.themes[room.themeIndex]) {
+    throw new Error("Sin lote de temas para el mes de esta sala.");
+  }
+  return batch.themes[room.themeIndex];
 }
 
-/* ---------- Día y tema (igual que la versión estática) ----------
- * Un tema por día, sin repetir dentro del año: cada año tiene su
- * propio orden barajado (semilla = el año), así el orden cambia de
- * un año a otro y ningún tema se repite hasta completar el ciclo
- * del banco. Cada año salen exactamente tantos temas como días
- * tiene: 365 en año común y 366 en bisiesto (el banco tiene 369,
- * así que sobran; el año toma los primeros 365 o 366 del orden
- * barajado de ese año).
+/* ---------- Día y tema (lotes mensuales) ----------
+ * Un tema por día, en orden de mes: el tema del día N es el de la
+ * posición N - startDay del lote de ese mes. Ningún tema se repite.
  * El día es la hora de Cuba, con horario de verano mantenido
  * este año (2026): Cuba no vuelve al horario de invierno, así
  * que es UTC-4 todo el año. Por eso el desplazamiento es fijo
@@ -76,36 +76,17 @@ function themeForRoom(room) {
  * mientras la cuenta atrás de la página usa la medianoche del
  * teléfono. */
 const DAY_TZ_OFFSET_MS = -4 * 60 * 60 * 1000; // hora de Cuba en 2026 (verano mantenido)
-function seededShuffle(n, seed) {
-  let s = seed >>> 0;
-  const rnd = () => {
-    s |= 0; s = (s + 0x6D2B79F5) | 0;
-    let t = Math.imul(s ^ (s >>> 15), 1 | s);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-  const a = [];
-  for (let i = 0; i < n; i++) a.push(i);
-  for (let i = a.length - 1; i > 0; i--) {
-    const j = Math.floor(rnd() * (i + 1));
-    const tmp = a[i]; a[i] = a[j]; a[j] = tmp;
-  }
-  return a;
-}
 function todayInfo() {
   const shifted = new Date(Date.now() + DAY_TZ_OFFSET_MS);
   const yyyy = shifted.getUTCFullYear();
-  const mm = String(shifted.getUTCMonth() + 1).padStart(2, "0");
-  const dd = String(shifted.getUTCDate()).padStart(2, "0");
-  const dateStr = "" + yyyy + mm + dd;
-  const dayOfYear = Math.floor((Date.UTC(yyyy, shifted.getUTCMonth(), shifted.getUTCDate()) - Date.UTC(yyyy, 0, 1)) / 86400000);
-  const list = themesForYear(yyyy);
-  // Con lote del año, la posición ya es el día; sin lote, orden barajado.
-  const themeIndex = list.length === daysInYear(yyyy)
-    ? dayOfYear
-    : seededShuffle(list.length, yyyy)[dayOfYear % list.length];
-  const theme = list[themeIndex];
-  return { date: dateStr, themeIndex, theme };
+  const mm = shifted.getUTCMonth() + 1;
+  const dd = shifted.getUTCDate();
+  const dateStr = "" + yyyy + String(mm).padStart(2, "0") + String(dd).padStart(2, "0");
+  const batch = themesForMonth(yyyy, mm);
+  if (!batch) return null; // mes sin lote: hoy no hay cuestionario
+  const themeIndex = dd - (batch.startDay || 1);
+  if (themeIndex < 0 || themeIndex >= batch.themes.length) return null;
+  return { date: dateStr, themeIndex, theme: batch.themes[themeIndex] };
 }
 
 /* ---------- Salas en memoria ---------- */
@@ -244,7 +225,9 @@ function buildComparison(room, me) {
 
 // Tema y preguntas de hoy (las mismas para los dos teléfonos).
 app.get("/api/today", (req, res) => {
-  const { date, themeIndex, theme } = todayInfo();
+  const info = todayInfo();
+  if (!info) return res.status(503).json({ error: "Hoy no hay cuestionario." });
+  const { date, themeIndex, theme } = info;
   res.json({ date, themeIndex, themeName: theme.name, questions: theme.questions });
 });
 
@@ -252,7 +235,9 @@ app.get("/api/today", (req, res) => {
 app.post("/api/rooms", (req, res) => {
   const name = String((req.body && req.body.name) || "").trim().slice(0, 30);
   if (!name) return res.status(400).json({ error: "Escribe tu nombre para crear la sala." });
-  const { date, themeIndex, theme } = todayInfo();
+  const info = todayInfo();
+  if (!info) return res.status(503).json({ error: "Hoy no hay cuestionario." });
+  const { date, themeIndex, theme } = info;
   let code = makeCode();
   while (rooms.has(code)) code = makeCode();
   const playerId = makeId();
