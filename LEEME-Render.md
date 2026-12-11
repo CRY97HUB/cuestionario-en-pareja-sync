@@ -8,8 +8,11 @@ y la comparación aparece **sola** cuando los dos terminan.
 
 - `server.js` — servidor Node.js + Express. Sirve la página y la API JSON
   (salas en memoria, caducan a las 24 h).
-- `themes.js` — banco de preguntas reutilizado de la versión estática
-  (12 temas, 10 preguntas por tema; el tema del día se elige por fecha).
+- `themes-AAAA-MM.js` — lotes mensuales de temas de pareja: un archivo
+  por mes, con tantos temas como días tenga ese mes y sin repetir tema
+  en ningún mes ni año. Diciembre de 2026 está escrito a mano (21 temas,
+  días 11-31); los lotes de 2027 se generan con
+  `tools/generar_lote_mensual.py`.
 - `public/index.html` — la página: crear/unirse a sala, cuestionario,
   espera con actualización cada 5 segundos y comparativa automática.
 - `package.json` — única dependencia: `express`.
@@ -22,10 +25,11 @@ y la comparación aparece **sola** cuando los dos terminan.
 2. **Crea un repositorio en GitHub** (https://github.com/new), por ejemplo
    `cuestionario-en-pareja-sync`. No hace falta que sea público.
 3. **Sube todos los archivos de este ZIP al repositorio** (manteniendo las
-   carpetas: `server.js`, `themes.js`, `package.json`, `render.yaml` y la
-   carpeta `public/` con `index.html`). En la web de GitHub: botón
-   «Add file» → «Upload files» → arrastra los archivos → «Commit changes».
-   También puedes descomprimir el ZIP y subir su contenido, o usar Git.
+   carpetas: `server.js`, los `themes-AAAA-MM.js`, `package.json`,
+   `render.yaml`, la carpeta `public/` con `index.html` y la carpeta
+   `tools/`). En la web de GitHub: botón «Add file» → «Upload files» →
+   arrastra los archivos → «Commit changes». También puedes descomprimir
+   el ZIP y subir su contenido, o usar Git.
 4. **En Render, crea el servicio web:**
    - Dashboard → «New +» → «Web Service».
    - Conecta tu cuenta de GitHub si te lo pide y elige el repositorio
