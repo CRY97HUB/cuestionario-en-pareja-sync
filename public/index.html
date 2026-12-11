@@ -221,6 +221,32 @@
       .shared-note { color: var(--warn); font-weight: 700; font-size: .92rem; margin-top: 8px; }
       footer { margin-top: 40px; text-align: center; color: var(--faint); font-size: .88rem; font-weight: 600; }
 
+      /* ---------- Fase 3: aviso, destacada, racha e historial ---------- */
+      .finish-banner {
+        background: var(--pink-deep); border: 1px solid #5c2c44; color: #ffb9d2;
+        border-radius: 16px; padding: 14px 16px; margin-top: 26px;
+        font-weight: 800; text-align: center;
+      }
+      .featured-card {
+        background: linear-gradient(130deg, #40202f, #2c2149);
+        border: 1px solid var(--pink); border-radius: var(--radius);
+        padding: 18px; margin-top: 16px;
+      }
+      .featured-label { color: var(--pink); font-weight: 800; font-size: .85rem; text-transform: uppercase; letter-spacing: .1em; }
+      .featured-q { font-family: "Baloo 2", sans-serif; font-size: 1.25rem; font-weight: 700; margin-top: 6px; line-height: 1.25; }
+      .featured-a { color: var(--lav); font-weight: 800; margin-top: 6px; }
+      .featured-msg { color: var(--muted); margin: 8px 0 0; }
+      .streak-big { font-family: "Baloo 2", sans-serif; font-size: 1.6rem; font-weight: 800; margin: 0 0 6px; }
+      .streak-big span { color: var(--pink); }
+      .hist-row {
+        display: flex; justify-content: space-between; gap: 12px; align-items: baseline;
+        background: var(--card-2); border: 1px solid var(--line); border-radius: 14px;
+        padding: 11px 14px; margin-top: 9px;
+      }
+      .hist-row .h-theme { font-weight: 800; }
+      .hist-row .h-date { color: var(--faint); font-size: .88rem; font-weight: 700; }
+      .hist-row .h-score { color: var(--lav); font-weight: 800; white-space: nowrap; }
+
       /* ---------- Tarjeta de medianoche (sin tema hoy) ----------
        * Cubre toda la página y difumina lo que queda detrás; a
        * medianoche, cuando ya hay tema nuevo, desaparece sola y la
@@ -276,7 +302,7 @@
             <li><span class="step-n">1</span><p><strong>Uno crea la sala</strong> y comparte el código o el enlace con su pareja.</p></li>
             <li><span class="step-n">2</span><p><strong>Cada quien responde</strong> en su teléfono: 1 o 2 respuestas por pregunta, o <strong>Depende</strong>.</p></li>
             <li><span class="step-n">3</span><p><strong>La comparación aparece sola</strong> en cuanto los dos terminan. Sin pegar códigos.</p></li>
-            <li><span class="step-n">4</span><p><strong>Si se te cierra la pestaña</strong>, vuelve a entrar con el código y retomas tu lugar, no el de tu pareja.</p></li>
+            <li><span class="step-n">4</span><p><strong>Si se te cierra la pestaña</strong>, vuelve a entrar y retomas tu lugar —no el de tu pareja— con tus respuestas marcadas guardadas.</p></li>
           </ol>
         </div>
 
@@ -296,6 +322,13 @@
             <button class="btn ghost" id="joinBtn">Unirme a la sala</button>
           </div>
           <p class="msg" id="roomMsg"></p>
+        </section>
+
+        <!-- Racha e historial: solo en este teléfono, sin cuentas. -->
+        <section class="panel hidden" id="streakPanel">
+          <h2>Su racha</h2>
+          <p class="streak-big" id="streakLine"></p>
+          <div id="historyList"></div>
         </section>
       </div>
 
@@ -343,6 +376,7 @@
 
       <!-- ============ Pantalla 5: resultados ============ -->
       <section class="hidden" id="resultsSection">
+        <div class="finish-banner hidden" id="finishBanner">¡Tu pareja terminó! Aquí está la comparativa.</div>
         <div class="panel" style="margin-top:26px;">
           <div class="score-head">
             <div class="score-big"><span id="scoreNum">0</span> de 10</div>
@@ -356,7 +390,10 @@
         </div>
         <div id="results"></div>
         <div class="finish-zone">
-          <button class="btn" id="doneBtn">Terminar</button>
+          <a class="btn wa" id="shareScoreBtn" href="#" target="_blank" rel="noopener">Compartir puntuación por WhatsApp</a>
+          <div class="btn-row">
+            <button class="btn" id="doneBtn">Terminar</button>
+          </div>
           <p class="finish-note">Tu resultado se queda aquí hasta que pulses Terminar.</p>
         </div>
       </section>
@@ -694,6 +731,7 @@
 
       // Al abrir la página, retomar la sala guardada si todavía existe.
       resumeSession();
+      renderStreak();
 
       document.getElementById("copyCodeBtn").addEventListener("click", function () {
         var msg = document.getElementById("copyMsg");
@@ -725,8 +763,11 @@
 
       function startQuiz() {
         loadRoomQuestions().then(function () {
-          state.answers = state.questions.map(function () { return 0; });
+          // Si había un avance guardado de esta sala, se retoma tal cual.
+          var draft = loadDraft();
+          state.answers = draft || state.questions.map(function () { return 0; });
           buildQuiz();
+          if (draft) state.questions.forEach(function (_, qi) { refreshCard(qi); });
           show("quizScreen");
         }).catch(function (e) { setRoomMsg(e.message); });
       }
@@ -806,12 +847,14 @@
           setHint(qi, "");
         }
         refreshCard(qi);
+        saveDraft();
       }
 
       function toggleDepends(qi) {
         state.answers[qi] = (state.answers[qi] === DEPENDS) ? 0 : DEPENDS;
         setHint(qi, "");
         refreshCard(qi);
+        saveDraft();
       }
 
       function answeredCount() { return state.answers.filter(function (a) { return a !== 0; }).length; }
@@ -840,6 +883,7 @@
             body: JSON.stringify({ playerId: state.playerId, themeIndex: state.themeIndex, answers: packed })
           });
           sendMsg.textContent = "";
+          clearDraft(); // ya enviadas: el avance guardado sobra
           show("waitScreen");
           startPolling();
         } catch (e) {
@@ -865,6 +909,8 @@
           renderWait(st);
           if (st.bothDone) {
             stopPolling();
+            justFinished = true;
+            notifyPartnerDone();
             await loadComparisonAndRender();
           }
         } catch (e) {
@@ -911,6 +957,27 @@
         stopPolling(); // el resultado se queda en pantalla; nada lo quita solo
         var resultsEl = document.getElementById("results");
         resultsEl.innerHTML = "";
+        // Aviso visible solo si la comparativa acaba de aparecer.
+        document.getElementById("finishBanner").classList.toggle("hidden", !justFinished);
+        justFinished = false;
+        // Racha e historial: se guarda en este teléfono.
+        recordResult(cmp);
+        // Compartir la puntuación, sin revelar las respuestas.
+        var shareMsg = "Hoy sacamos " + cmp.score + " de 10 en «" + cmp.themeName + "» en nuestro cuestionario en pareja.";
+        document.getElementById("shareScoreBtn").href = "https://wa.me/?text=" + encodeURIComponent(shareMsg);
+        // Pregunta destacada del día, arriba del todo.
+        var feat = pickFeatured(cmp.results);
+        var fc = document.createElement("article");
+        fc.className = "featured-card";
+        var fl = document.createElement("div"); fl.className = "featured-label"; fl.textContent = feat.label;
+        var fq = document.createElement("div"); fq.className = "featured-q"; fq.textContent = feat.r.q;
+        var fa = document.createElement("div"); fa.className = "featured-a";
+        fa.textContent = feat.r.kind === "perfect"
+          ? feat.r.mine.join(" · ")
+          : "Tú: " + feat.r.mine.join(" · ") + "  ·  " + cmp.partner + ": " + feat.r.theirs.join(" · ");
+        var fm = document.createElement("p"); fm.className = "featured-msg"; fm.textContent = feat.msg;
+        fc.appendChild(fl); fc.appendChild(fq); fc.appendChild(fa); fc.appendChild(fm);
+        resultsEl.appendChild(fc);
         cmp.results.forEach(function (r) {
           var card = document.createElement("article");
           card.className = "rcard";
@@ -962,6 +1029,126 @@
         show("resultsSection");
       }
 
+      /* ---------- Fase 3: avance, aviso, racha, compartir, destacada ----------
+       * Todo vive en el teléfono (localStorage), sin cuentas ni
+       * servidor: el avance mientras se responde, la racha y el
+       * historial de resultados. El servidor sigue sin guardar nada
+       * después de que la sala termina. */
+      var justFinished = false;
+
+      // Avance: las respuestas marcadas se guardan pregunta a
+      // pregunta; si se cierra la pestaña, al volver están ahí.
+      function saveDraft() {
+        try {
+          localStorage.setItem("cq-draft", JSON.stringify({
+            code: state.code, date: state.date, answers: state.answers
+          }));
+        } catch (e) {}
+      }
+      function loadDraft() {
+        try {
+          var d = JSON.parse(localStorage.getItem("cq-draft") || "null");
+          if (d && d.code === state.code && d.date === state.date &&
+              Array.isArray(d.answers) && d.answers.length === 10 &&
+              d.answers.every(function (v) { return Number.isInteger(v) && v >= 0 && v <= 16; })) {
+            return d.answers;
+          }
+        } catch (e) {}
+        return null;
+      }
+      function clearDraft() { try { localStorage.removeItem("cq-draft"); } catch (e) {} }
+
+      // Aviso cuando la pareja termina: vibración y un sonido suave.
+      function notifyPartnerDone() {
+        try { if (navigator.vibrate) navigator.vibrate([140, 70, 140]); } catch (e) {}
+        try {
+          var AC = window.AudioContext || window.webkitAudioContext;
+          if (!AC) return;
+          var ctx = new AC();
+          if (ctx.state === "suspended") ctx.resume();
+          [880, 1174.66].forEach(function (freq, i) {
+            var osc = ctx.createOscillator();
+            var gain = ctx.createGain();
+            osc.type = "sine"; osc.frequency.value = freq;
+            var t0 = ctx.currentTime + i * 0.18;
+            gain.gain.setValueAtTime(0.0001, t0);
+            gain.gain.exponentialRampToValueAtTime(0.12, t0 + 0.03);
+            gain.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.35);
+            osc.connect(gain); gain.connect(ctx.destination);
+            osc.start(t0); osc.stop(t0 + 0.4);
+          });
+        } catch (e) {}
+      }
+
+      // Racha e historial propio, guardados en cada teléfono.
+      function loadHistory() {
+        try {
+          var h = JSON.parse(localStorage.getItem("cq-history") || "[]");
+          return Array.isArray(h) ? h : [];
+        } catch (e) { return []; }
+      }
+      function recordResult(cmp) {
+        try {
+          var h = loadHistory().filter(function (e) { return e.date !== cmp.date; });
+          h.push({ date: cmp.date, theme: cmp.themeName, score: cmp.score });
+          h.sort(function (a, b) { return a.date < b.date ? -1 : 1; });
+          if (h.length > 60) h = h.slice(h.length - 60);
+          localStorage.setItem("cq-history", JSON.stringify(h));
+        } catch (e) {}
+      }
+      function dateStrOf(d) {
+        return String(d.getFullYear()) + String(d.getMonth() + 1).padStart(2, "0") + String(d.getDate()).padStart(2, "0");
+      }
+      function computeStreak(dates, todayStr) {
+        var set = {};
+        dates.forEach(function (d) { set[d] = true; });
+        var cursor = new Date(
+          parseInt(todayStr.slice(0, 4), 10),
+          parseInt(todayStr.slice(4, 6), 10) - 1,
+          parseInt(todayStr.slice(6, 8), 10));
+        if (!set[dateStrOf(cursor)]) cursor.setDate(cursor.getDate() - 1);
+        var streak = 0;
+        while (set[dateStrOf(cursor)]) {
+          streak++;
+          cursor.setDate(cursor.getDate() - 1);
+        }
+        return streak;
+      }
+      function renderStreak() {
+        var panel = document.getElementById("streakPanel");
+        var h = loadHistory();
+        if (!h.length) { panel.classList.add("hidden"); return; }
+        var streak = computeStreak(h.map(function (e) { return e.date; }), dateStrOf(new Date()));
+        var line = document.getElementById("streakLine");
+        if (streak >= 2) line.innerHTML = "<span>" + streak + " días</span> seguidos jugando";
+        else if (streak === 1) line.innerHTML = "<span>1 día</span> de racha. ¡A por el siguiente!";
+        else line.textContent = "Su historial";
+        var list = document.getElementById("historyList");
+        list.innerHTML = "";
+        h.slice(-5).reverse().forEach(function (e) {
+          var row = document.createElement("div");
+          row.className = "hist-row";
+          var left = document.createElement("div");
+          var th = document.createElement("div"); th.className = "h-theme"; th.textContent = e.theme;
+          var dt = document.createElement("div"); dt.className = "h-date";
+          dt.textContent = parseInt(e.date.slice(6, 8), 10) + " de " + MESES[parseInt(e.date.slice(4, 6), 10) - 1];
+          left.appendChild(th); left.appendChild(dt);
+          var sc = document.createElement("div"); sc.className = "h-score"; sc.textContent = e.score + " de 10";
+          row.appendChild(left); row.appendChild(sc);
+          list.appendChild(row);
+        });
+        panel.classList.remove("hidden");
+      }
+
+      // Pregunta destacada: la primera perfecta; si no hay, la
+      // primera parcial; si no, la primera, para conversar.
+      function pickFeatured(results) {
+        var i;
+        for (i = 0; i < results.length; i++) if (results[i].kind === "perfect") return { r: results[i], label: "Pregunta destacada · Coincidencia perfecta", msg: "En esto piensan igual. Que no se les olvide." };
+        for (i = 0; i < results.length; i++) if (results[i].kind === "partial") return { r: results[i], label: "Pregunta destacada · Casi coinciden", msg: "Estuvieron a un paso de coincidir del todo." };
+        return { r: results[0], label: "Pregunta destacada · Para conversar", msg: "Hoy se descubrieron algo nuevo el uno del otro." };
+      }
+
       /* ---------- Terminar: solo al pulsar el botón se sale del resultado ---------- */
       document.getElementById("doneBtn").addEventListener("click", function () {
         stopPolling();
@@ -976,12 +1163,14 @@
         localStorage.removeItem("cq-room");
         localStorage.removeItem("cq-player");
         localStorage.removeItem("cq-name");
+        clearDraft();
         state.code = null; state.playerId = null; state.answers = [];
         document.getElementById("results").innerHTML = "";
         document.getElementById("quiz").innerHTML = "";
         document.getElementById("waitList").innerHTML = "";
         document.getElementById("codeInput").value = "";
         document.getElementById("roomMsg").textContent = "";
+        renderStreak();
         show("roomScreen");
       });
     </script>
