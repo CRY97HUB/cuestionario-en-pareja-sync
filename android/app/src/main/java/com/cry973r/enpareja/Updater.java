@@ -50,6 +50,23 @@ public final class Updater {
         }).start();
     }
 
+/** Comprobación manual desde el botón: sin límite de 6 horas. */
+    public static void checkManually(final Activity activity) {
+        toast(activity, "Buscando actualizaciones…");
+        new Thread(new Runnable() {
+            @Override public void run() { check(activity, true); }
+        }).start();
+    }
+
+    public static String installedVersionName(Activity activity) {
+        try {
+            return activity.getPackageManager()
+                    .getPackageInfo(activity.getPackageName(), 0).versionName;
+        } catch (Exception e) {
+            return "";
+        }
+    }
+
     private static void check(Activity activity, boolean manual) {
         try {
             JSONObject info = new JSONObject(new String(download(UPDATE_JSON), StandardCharsets.UTF_8));
