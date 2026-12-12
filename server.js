@@ -26,10 +26,9 @@
  *    Por eso /api/rooms/:code/compare devuelve los dos textos
  *    cifrados, no el resultado. Las preguntas y los nombres no
  *    van cifrados: son públicos dentro de la sala.
- *  - CÓDIGO DE SALA: 8 caracteres del alfabeto imprimible de
- *    ASCII extendido (ver CODE_CHARS). El código es sensible a
- *    mayúsculas y minúsculas y NUNCA se normaliza: toUpperCase
- *    corrompería caracteres como ß y µ.
+ *  - CÓDIGO DE SALA: 8 caracteres alfanuméricos (ver CODE_CHARS),
+ *    todos visibles y fáciles de copiar. El código es sensible a
+ *    mayúsculas y minúsculas y NUNCA se normaliza.
  */
 
 const express = require("express");
@@ -156,26 +155,15 @@ const stats = {
 };
 
 /* ---------- Códigos de sala de 8 caracteres ----------
- * Alfabeto: todos los imprimibles de ASCII extendido, es decir
- * los caracteres 32-126 (ASCII) y 161-255 (Latin-1), SALVO los
- * que romperían el mecanismo aunque se codifiquen en la URL:
- * el espacio (se pierde al copiar y pegar), las comillas y la
- * barra invertida (" ' ` \), los delimitadores de URL
- * (? & # = + / %) y los ángulos < > (HTML). Quedan 176 símbolos.
- * 8 caracteres dan unos 60 bits: adivinar un código a ciegas no
+ * Alfabeto alfanumérico: A-Z, a-z y 0-9 (62 símbolos), todos
+ * visibles. Antes era ASCII extendido e incluía el guion suave
+ * (U+00AD), invisible, que hacía ver códigos de 7 caracteres.
+ * 8 caracteres dan unos 48 bits: adivinar un código a ciegas no
  * es viable, y el límite de 3 intentos por IP sigue activo.
  * El código es también el secreto del que cada teléfono deriva
  * la clave de cifrado de la sala (PBKDF2 + sal de la sala). */
-const CODE_CHARS = (function () {
-  const excluded = " \"'`\\?&#=+/ %<>";
-  let out = "";
-  for (let c = 32; c <= 126; c++) {
-    const ch = String.fromCharCode(c);
-    if (excluded.indexOf(ch) === -1) out += ch;
-  }
-  for (let c = 161; c <= 255; c++) out += String.fromCharCode(c);
-  return out;
-})();
+const CODE_CHARS =
+  "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789";
 
 function makeCode() {
   let code = "";
