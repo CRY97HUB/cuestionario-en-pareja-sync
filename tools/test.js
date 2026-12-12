@@ -30,16 +30,7 @@ require("../server.js");
 
 const BASE = "http://localhost:3101";
 const EXCLUDED = new Set([...' "\'`\\?&#=+/ %<>']);
-const ALPHABET = (() => {
-  const ex = new Set([..." \"'`\\?&#=+/ %<>"]);
-  let o = "";
-  for (let c = 32; c <= 126; c++) {
-    const ch = String.fromCharCode(c);
-    if (!ex.has(ch)) o += ch;
-  }
-  for (let c = 161; c <= 255; c++) o += String.fromCharCode(c);
-  return o;
-})();
+const ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789";
 
 let pass = 0, fail = 0;
 function check(name, ok, extra) {
@@ -203,7 +194,7 @@ async function playRoom(room, join, ansA, ansB, fns, state) {
   const room = await createRoom("Alex");
   check("código de 8 caracteres", room.code.length === 8, room.code);
   check("código sin caracteres excluidos", ![...room.code].some((c) => EXCLUDED.has(c)), room.code);
-  check("todos los caracteres del código están en el alfabeto (176)", [...room.code].every((c) => ALPHABET.includes(c)), room.code);
+  check("todos los caracteres del código están en el alfabeto alfanumérico (62)", [...room.code].every((c) => ALPHABET.includes(c)), room.code);
   check("sal de 16 bytes en base64", Buffer.from(room.salt, "base64").length === 16);
   check("tema del 11 dic: Nuestras mañanas", room.themeName === "Nuestras mañanas", room.themeName);
   const join = await joinRoom(room.code, "Sam");
@@ -327,7 +318,7 @@ async function playRoom(room, join, ansA, ansB, fns, state) {
   // Simula lo que guarda cada teléfono (código, sal, fecha, tema,
   // playerId y respuestas cifradas) cuando la sala ya no existe en
   // el servidor, como tras dormirse el servicio a mitad de partida.
-  const savedCode = "Rest0re!";
+  const savedCode = "Rest0re1";
   const savedSalt = crypto.randomBytes(16).toString("base64");
   const savedKey = deriveKey(savedCode, savedSalt);
   const restore = (body) => post("/api/rooms/" + encodeURIComponent(savedCode) + "/restore", body);
