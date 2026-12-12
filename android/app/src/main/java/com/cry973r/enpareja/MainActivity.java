@@ -5,7 +5,10 @@ import android.content.Intent;
 import android.graphics.Color;
 import android.net.Uri;
 import android.os.Bundle;
+import android.view.View;
 import android.view.ViewGroup;
+import android.widget.Button;
+import android.widget.LinearLayout;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebSettings;
@@ -61,7 +64,30 @@ public class MainActivity extends Activity {
             }
         });
 
-        setContentView(webView);
+        // Barra inferior con la versión y el botón de buscar
+        // actualizaciones a mano, sin esperar a la automática.
+        LinearLayout root = new LinearLayout(this);
+        root.setOrientation(LinearLayout.VERTICAL);
+        root.setBackgroundColor(Color.parseColor("#120e1f"));
+        webView.setLayoutParams(new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
+        root.addView(webView);
+        Button updateBtn = new Button(this);
+        updateBtn.setText("En pareja " + Updater.installedVersionName(this)
+                + " · Buscar actualizaciones");
+        updateBtn.setTextColor(Color.parseColor("#cdbffa"));
+        updateBtn.setBackgroundColor(Color.parseColor("#1d1733"));
+        updateBtn.setAllCaps(false);
+        final Activity self = this;
+        updateBtn.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                Updater.checkManually(self);
+            }
+        });
+        root.addView(updateBtn, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT));
+        setContentView(root);
 
         if (savedInstanceState != null) {
             webView.restoreState(savedInstanceState);
