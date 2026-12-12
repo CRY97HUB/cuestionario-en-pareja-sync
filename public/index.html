@@ -862,18 +862,17 @@
         var playerId = localStorage.getItem("cq-player");
         var name = localStorage.getItem("cq-name");
         if (!code || !playerId || !name) return false;
-        // Sala de un día anterior ya respondida: no retomarla al
-        // abrir (dejaba a la pareja en la espera de ayer creyendo
-        // que ya había respondido hoy). Se limpia y se empieza en
-        // la pantalla principal; el historial no se toca. Si ayer
-        // no respondió, sí se retoma: puede terminar su partida
-        // aunque haya cruzado la medianoche.
+        // Lo guardado en caché solo dura hasta el cambio de día:
+        // una sala de un día anterior no se retoma al abrir, ni
+        // aunque hubiera quedado pendiente. Las salas solo se
+        // restauran en su propio día. Se limpia y se empieza en
+        // la pantalla principal; el historial no se toca.
         var savedDate = localStorage.getItem("cq-date") || "";
         var cubaNow = new Date(Date.now() - 4 * 60 * 60 * 1000);
         var todayStr = "" + cubaNow.getUTCFullYear() +
           String(cubaNow.getUTCMonth() + 1).padStart(2, "0") +
           String(cubaNow.getUTCDate()).padStart(2, "0");
-        if (savedDate && savedDate < todayStr && localStorage.getItem("cq-submitted")) {
+        if (savedDate && savedDate < todayStr) {
           clearRoomLocal();
           return false;
         }
