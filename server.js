@@ -545,8 +545,8 @@ app.post("/api/rooms/:code/restore", (req, res) => {
   if (!batch || themeIndex !== dd - (batch.startDay || 1) || !batch.themes[themeIndex]) {
     return bad("Ese tema no es el de esa fecha.");
   }
-  // Solo salas de hoy o de ayer (cruce de medianoche); nada futuro
-  // ni salas viejas resucitadas.
+  // Solo salas de hoy: lo guardado en caché dura hasta el cambio
+  // de día y ninguna sala de un día anterior se restaura.
   const today = cubaTodayStr();
   const dayMs = 24 * 60 * 60 * 1000;
   const dateMs = Date.UTC(yyyy, mm - 1, dd);
@@ -554,7 +554,7 @@ app.post("/api/rooms/:code/restore", (req, res) => {
     parseInt(today.slice(0, 4), 10),
     parseInt(today.slice(4, 6), 10) - 1,
     parseInt(today.slice(6, 8), 10));
-  if (dateMs > todayMs || todayMs - dateMs > dayMs) {
+  if (dateMs !== todayMs) {
     return bad("Esa sala ya no se puede recuperar.");
   }
   if (body.answers !== undefined &&
