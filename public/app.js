@@ -1431,6 +1431,12 @@ function doneTodayLocal() {
 }
 function refreshLinkUI() {
   var linked = !!localStorage.getItem("cq-link-secret");
+  // Sin vincular, «Vincular dispositivos» es lo primero de Inicio.
+  var linkPanel = document.getElementById("linkPanel");
+  var roomScreen = document.getElementById("roomScreen");
+  if (!linked && linkPanel && roomScreen && roomScreen.firstChild !== linkPanel) {
+    roomScreen.insertBefore(linkPanel, roomScreen.firstChild);
+  }
   var playBtn = document.getElementById("playBtn");
   var playNote = document.getElementById("playNote");
   document.getElementById("unlinkRow").classList.toggle("hidden", !linked);
