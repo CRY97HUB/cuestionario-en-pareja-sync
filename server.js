@@ -24,8 +24,13 @@
  *    sala (pública, la guarda el servidor). La comparativa se
  *    calcula en cada teléfono, descifrando las dos respuestas.
  *    Por eso /api/rooms/:code/compare devuelve los dos textos
- *    cifrados, no el resultado. Las preguntas y los nombres no
- *    van cifrados: son públicos dentro de la sala.
+ *    cifrados, no el resultado. Desde la 1.3.1 los NOMBRES van
+ *    cifrados igual que las respuestas: el servidor solo guarda
+ *    nameCipher y nunca ve un nombre en claro. Como la clave
+ *    necesita código+sal, crear/unirse va en dos pasos: primero
+ *    la sala entrega código y sal, y después el teléfono cifra
+ *    su nombre y lo envía a POST /api/rooms/:code/name. Solo las
+ *    preguntas van en claro dentro de la sala.
  *  - CÓDIGO DE SALA: 8 caracteres alfanuméricos (ver CODE_CHARS),
  *    todos visibles y fáciles de copiar. El código es sensible a
  *    mayúsculas y minúsculas y NUNCA se normaliza.
@@ -41,12 +46,12 @@ app.set("trust proxy", 1); // en Render la IP real llega por X-Forwarded-For
 /* ---------- Cabeceras de seguridad (Fase 1, punto 4) ----------
  * Sin dependencias nuevas: se ponen a mano y antes que las rutas
  * y los archivos estáticos, así cubren también a libsodium.js.
- * La CSP admite 'unsafe-inline' porque la página usa un <script>
- * y un <style> en línea, y 'wasm-unsafe-eval' porque libsodium
- * compila su módulo WebAssembly en el navegador (sin ese permiso
- * Chrome bloquea la compilación y el cifrado puede no arrancar);
- * aun así impide cargar guiones, estilos, fuentes o datos de
- * otros orígenes que no sean Google Fonts. */
+ * Desde la 1.3.1 la CSP NO admite 'unsafe-inline': el estilo y
+ * el guion de la página viven en public/app.css y public/app.js.
+ * Solo se mantiene 'wasm-unsafe-eval' porque libsodium compila
+ * su módulo WebAssembly en el navegador (sin ese permiso Chrome
+ * bloquea la compilación y el cifrado puede no arrancar). Todo
+ * lo demás debe venir del propio origen. */
 app.use((req, res, next) => {
   res.setHeader("X-Content-Type-Options", "nosniff");
   res.setHeader("X-Frame-Options", "DENY");
@@ -56,8 +61,8 @@ app.use((req, res, next) => {
   res.setHeader(
     "Content-Security-Policy",
     "default-src 'self'; " +
-    "script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; " +
-    "style-src 'self' 'unsafe-inline'; " +
+    "script-src 'self' 'wasm-unsafe-eval'; " +
+    "style-src 'self'; " +
     "font-src 'self'; " +
     "img-src 'self' data:; " +
     "connect-src 'self'; " +
@@ -72,7 +77,8 @@ app.use(express.json({ limit: "64kb" }));
 app.use(express.static(path.join(__dirname, "public")));
 
 const PORT = process.env.PORT || 3000;
-const ROOM_TTL_MS = 24 * 60 * 60 * 1000; // 24 h: solo limpieza de salas abandonadas; la sala termina cuando los dos pulsan Terminar
+const ROOM_TTL_MS = 24 * 60 * 60 * 1000; // 24 h: solo limpieza de salas abandonadas
+const ROOM_CLOSE_MS = 10 * 60 * 1000; // 1.3.1: la sala se cierra a los 10 min de completarse la comparativa
 
 /* ---------- Lotes de temas por mes ----------
  * Cada mes lleva un lote nuevo de temas, con tantos temas como
@@ -134,11 +140,31 @@ function todayInfo() {
 }
 
 /* ---------- Salas en memoria ---------- */
-// code -> { code, date, themeIndex, salt (base64, pública), createdAt, players: [{id, name, answers, themeIndex}] }
-// answers es el texto cifrado (base64) de las respuestas, o null si
-// esa persona aún no respondió. El servidor nunca ve las respuestas
-// en claro: solo las descifran los dos teléfonos de la sala.
+// code -> { code, date, themeIndex, salt (base64, pública), createdAt,
+//           completedAt (cuándo respondieron los dos, o null),
+//           players: [{id, nameCipher, answers, themeIndex, finished}] }
+// answers y nameCipher son textos cifrados (base64) o null. El
+// servidor nunca ve respuestas ni nombres en claro: solo los
+// descifran los dos teléfonos de la sala.
 const rooms = new Map();
+
+/* Salas cerradas hoy (1.3.1): cuando una sala se cierra —ambos
+ * pulsan Terminar o pasan 10 minutos desde la comparativa— su
+ * código queda marcado el resto del día y no se puede restaurar
+ * ni recrear desde la caché de un teléfono. Solo en memoria: un
+ * reinicio borra las marcas, pero para entonces cada teléfono ya
+ * borró su caché al pulsar Terminar. */
+const closedRooms = new Map(); // code -> fecha (AAAAMMDD, hora de Cuba)
+function closeRoom(room) {
+  rooms.delete(room.code);
+  closedRooms.set(room.code, room.date);
+}
+function pruneClosedRooms() {
+  const today = cubaTodayStr();
+  for (const [code, date] of closedRooms) {
+    if (date !== today) closedRooms.delete(code);
+  }
+}
 
 /* ---------- Métricas de uso (solo contadores, sin datos personales) ----------
  * Un contador por cada sala que se crea, y contadores de uso general.
@@ -184,6 +210,11 @@ function getRoom(code) {
   // Sin normalizar: el código es sensible a mayúsculas y minúsculas.
   const room = rooms.get(String(code));
   if (!room) return null;
+  // Cierre a los 10 minutos de completarse la comparativa (1.3.1).
+  if (room.completedAt && Date.now() - room.completedAt >= ROOM_CLOSE_MS) {
+    closeRoom(room);
+    return null;
+  }
   if (Date.now() - room.createdAt > ROOM_TTL_MS) {
     rooms.delete(room.code);
     return null;
@@ -191,12 +222,34 @@ function getRoom(code) {
   return room;
 }
 
+// Marca el instante en que la sala quedó completa (los dos
+// respondieron): desde ahí corren los 10 minutos para el cierre.
+function noteCompletion(room) {
+  const both = room.players.length === 2 && room.players.every((p) => p.answers !== null);
+  if (both && !room.completedAt) {
+    room.completedAt = Date.now();
+    return true;
+  }
+  return false;
+}
+
+// Valida un texto cifrado base64 (nombre o respuestas): forma y
+// tamaño. El mínimo es nonce (12) + etiqueta (16) + 1 byte.
+function validCipher(v) {
+  if (typeof v !== "string" || v.length === 0 || v.length > 512) return false;
+  if (!/^[A-Za-z0-9+/]+={0,2}$/.test(v)) return false;
+  const len = Buffer.from(v, "base64").length;
+  return len >= 29 && len <= 384;
+}
+
 // Limpieza de salas caducadas cada 10 minutos.
 setInterval(() => {
   const now = Date.now();
   for (const [code, room] of rooms) {
-    if (now - room.createdAt > ROOM_TTL_MS) rooms.delete(code);
+    if (room.completedAt && now - room.completedAt >= ROOM_CLOSE_MS) closeRoom(room);
+    else if (now - room.createdAt > ROOM_TTL_MS) rooms.delete(code);
   }
+  pruneClosedRooms();
   for (const [ip, rec] of failsByIp) {
     if (rec.blockedUntil && now >= rec.blockedUntil) failsByIp.delete(ip);
   }
@@ -276,7 +329,7 @@ function roomState(room) {
     date: room.date,
     themeIndex: room.themeIndex,
     themeName: themeForRoom(room).name,
-    players: room.players.map((p) => ({ name: p.name, done: p.answers !== null })),
+    players: room.players.map((p) => ({ nameCipher: p.nameCipher, done: p.answers !== null, finished: !!p.finished })),
     bothDone: room.players.length === 2 && room.players.every((p) => p.answers !== null),
   };
 }
@@ -284,8 +337,20 @@ function roomState(room) {
 /* ---------- API ---------- */
 
 // Métricas de uso: solo contadores agregados, sin datos personales.
-// roomsActive es cuántas salas hay ahora mismo en memoria.
+// Desde la 1.3.1 exigen el token secreto en la cabecera
+// x-stats-token, comparado en tiempo constante con STATS_TOKEN
+// del entorno (nunca en el repositorio). Sin token configurado o
+// incorrecto: 401. /api/health sigue público.
+function statsAuthorized(req) {
+  const expected = process.env.STATS_TOKEN || "";
+  const given = req.get("x-stats-token") || "";
+  if (!expected || !given) return false;
+  const a = crypto.createHash("sha256").update(given).digest();
+  const b = crypto.createHash("sha256").update(expected).digest();
+  return crypto.timingSafeEqual(a, b);
+}
 app.get("/api/stats", (req, res) => {
+  if (!statsAuthorized(req)) return res.status(401).json({ error: "No autorizado." });
   res.json({
     since: stats.startedAt,
     roomsCreated: stats.roomsCreated,
@@ -312,18 +377,20 @@ app.get("/api/today", (req, res) => {
   res.json({ date, themeIndex, themeName: theme.name, questions: theme.questions });
 });
 
-// Crear sala: { name } -> { code, playerId, date, themeName }
+// Crear sala (paso 1 de 2): {} -> { code, playerId, salt, date, themeName }
+// El nombre NO viaja aquí: sin código+sal aún no hay clave para
+// cifrarlo. El teléfono lo cifra y lo envía después a /name. Si
+// una página vieja manda el nombre en claro, se descarta.
 app.post("/api/rooms", (req, res) => {
   if (rateLimited(clientIp(req), "createRoom")) {
     return res.status(429).json({ error: "Demasiados intentos. Espera un rato antes de crear otra sala." });
   }
-  const name = String((req.body && req.body.name) || "").trim().slice(0, 30);
-  if (!name) return res.status(400).json({ error: "Escribe tu nombre para crear la sala." });
   const info = todayInfo();
   if (!info) return res.status(503).json({ error: "Hoy no hay cuestionario. El nuevo tema se activará a medianoche." });
   const { date, themeIndex, theme } = info;
+  pruneClosedRooms();
   let code = makeCode();
-  while (rooms.has(code)) code = makeCode();
+  while (rooms.has(code) || closedRooms.has(code)) code = makeCode();
   const playerId = makeId();
   rooms.set(code, {
     code,
@@ -331,13 +398,15 @@ app.post("/api/rooms", (req, res) => {
     date,
     themeIndex,
     createdAt: Date.now(),
-    players: [{ id: playerId, name, answers: null, themeIndex: null }],
+    completedAt: null,
+    players: [{ id: playerId, nameCipher: null, answers: null, themeIndex: null, finished: false }],
   });
   stats.roomsCreated += 1;
   res.json({ code, playerId, salt: rooms.get(code).salt, date, themeIndex, themeName: theme.name });
 });
 
-// Unirse a una sala: { name } -> { playerId, date, themeName }
+// Unirse a una sala (paso 1 de 2): { playerId? } -> { playerId, salt, date, themeName }
+// Igual que al crear: el nombre se cifra con código+sal y va a /name.
 app.post("/api/rooms/:code/join", (req, res) => {
   const ip = clientIp(req);
   if (isBlocked(ip)) {
@@ -368,16 +437,27 @@ app.post("/api/rooms/:code/join", (req, res) => {
     return res.json({ code: room.code, playerId: existing.id, salt: room.salt, date: room.date, themeIndex: room.themeIndex, themeName: themeForRoom(room).name });
   }
   if (room.players.length >= 2) return res.status(409).json({ error: "Esa sala ya tiene dos personas." });
-  const name = String((req.body && req.body.name) || "").trim().slice(0, 30);
-  if (!name) return res.status(400).json({ error: "Escribe tu nombre para unirte a la sala." });
   const playerId = makeId();
-  room.players.push({ id: playerId, name, answers: null, themeIndex: null });
+  room.players.push({ id: playerId, nameCipher: null, answers: null, themeIndex: null, finished: false });
   stats.roomsJoined += 1;
   clearFails(ip);
   res.json({ code: room.code, playerId, salt: room.salt, date: room.date, themeIndex: room.themeIndex, themeName: themeForRoom(room).name });
 });
 
-// Estado de la sala: quién ya respondió.
+// Nombre cifrado (paso 2 de crear/unirse): { playerId, nameCipher }
+// El servidor solo guarda el texto cifrado; cada teléfono descifra
+// el nombre del otro con la clave de la sala para mostrarlo.
+app.post("/api/rooms/:code/name", (req, res) => {
+  const room = getRoom(req.params.code);
+  if (!room) return res.status(404).json({ error: "Esa sala no existe o ya caducó." });
+  const player = room.players.find((p) => p.id === (req.body && req.body.playerId));
+  if (!player) return res.status(403).json({ error: "No perteneces a esta sala." });
+  if (!validCipher(req.body.nameCipher)) return res.status(400).json({ error: "Nombre no válido." });
+  player.nameCipher = req.body.nameCipher;
+  res.json({ ok: true });
+});
+
+// Estado de la sala: quién ya respondió (nombres cifrados).
 app.get("/api/rooms/:code", (req, res) => {
   const ip = clientIp(req);
   if (isBlocked(ip)) {
@@ -418,20 +498,17 @@ app.post("/api/rooms/:code/answers", (req, res) => {
   if (!room) return res.status(404).json({ error: "Esa sala no existe o ya caducó." });
   const player = room.players.find((p) => p.id === (req.body && req.body.playerId));
   if (!player) return res.status(403).json({ error: "No perteneces a esta sala." });
+  if (player.finished) return res.status(409).json({ error: "Ya terminaste esta sala." });
   if (req.body.themeIndex !== room.themeIndex) {
     return res.status(400).json({ error: "Estas respuestas no son del tema de esta sala. Vuelve a cargar el cuestionario de la sala." });
   }
-  if (typeof req.body.answers !== "string" || req.body.answers.length === 0 || req.body.answers.length > 512) {
+  if (!validCipher(req.body.answers)) {
     return res.status(400).json({ error: "Respuestas no válidas." });
   }
-  // Contar la sala como completada solo al pasar de "falta alguien"
-  // a "los dos respondieron": si alguien reenvía, no se cuenta dos veces.
-  const wasBothDone = room.players.length === 2 && room.players.every((p) => p.answers !== null);
   player.answers = req.body.answers;
   player.themeIndex = room.themeIndex;
   stats.answersSubmitted += 1;
-  const isBothDone = room.players.length === 2 && room.players.every((p) => p.answers !== null);
-  if (isBothDone && !wasBothDone) stats.roomsCompleted += 1;
+  if (noteCompletion(room)) stats.roomsCompleted += 1;
   res.json({ ok: true, ...roomState(room) });
 });
 
@@ -446,22 +523,42 @@ app.post("/api/rooms/:code/resume", (req, res) => {
   if (!me) return res.status(403).json({ error: "Ya no estás en esa sala. Únete de nuevo con el código." });
   const st = roomState(room);
   res.json({
-    code: st.code, playerId: me.id, name: me.name, date: st.date, salt: st.salt,
+    code: st.code, playerId: me.id, nameCipher: me.nameCipher, date: st.date, salt: st.salt,
     themeIndex: st.themeIndex, themeName: st.themeName, done: me.answers !== null,
     players: st.players, bothDone: st.bothDone,
   });
 });
 
-// Salir de la sala (botón Terminar): quita al jugador; si no queda
-// nadie, la sala se borra. La sala dura hasta que cada uno pulsa
-// Terminar; las 24 h solo limpian salas abandonadas sin terminar.
+// Terminar (1.3.1): marca a este jugador como terminado. Cuando
+// los dos han pulsado Terminar, la sala se cierra y su código
+// queda marcado el resto del día: no se puede restaurar desde la
+// caché de ningún teléfono. Si la pareja aún no terminó, la sala
+// sigue viva para que vea su comparativa (máximo 10 minutos desde
+// que se completó).
+app.post("/api/rooms/:code/finish", (req, res) => {
+  const room = getRoom(req.params.code);
+  if (!room) return res.status(404).json({ error: "Esa sala no existe o ya caducó." });
+  const me = room.players.find((p) => p.id === (req.body && req.body.playerId));
+  if (!me) return res.status(403).json({ error: "No perteneces a esta sala." });
+  me.finished = true;
+  const closed = room.players.length === 2 && room.players.every((p) => p.finished);
+  if (closed) closeRoom(room);
+  res.json({ ok: true, closed });
+});
+
+// Salir de la sala (compatibilidad con páginas ya abiertas que
+// aún llaman a leave al pulsar Terminar): quita al jugador; si la
+// sala ya estaba completa y no queda nadie, se cierra con marca.
 app.post("/api/rooms/:code/leave", (req, res) => {
   const room = getRoom(req.params.code);
   if (!room) return res.status(404).json({ error: "Esa sala no existe o ya caducó." });
   const idx = room.players.findIndex((p) => p.id === (req.body && req.body.playerId));
   if (idx === -1) return res.status(403).json({ error: "No perteneces a esta sala." });
   room.players.splice(idx, 1);
-  if (room.players.length === 0) rooms.delete(room.code);
+  if (room.players.length === 0) {
+    if (room.completedAt) closeRoom(room);
+    else rooms.delete(room.code);
+  }
   res.json({ ok: true });
 });
 
@@ -469,7 +566,8 @@ app.post("/api/rooms/:code/leave", (req, res) => {
 // El servidor NO descifra las respuestas (cifrado de extremo a
 // extremo): devuelve los dos textos cifrados y cada teléfono los
 // descifra con la clave de la sala y calcula la comparativa en
-// local. Las preguntas y los nombres no van cifrados.
+// local. Los nombres también van cifrados (meNameCipher y
+// partnerNameCipher).
 app.get("/api/rooms/:code/compare", (req, res) => {
   const room = getRoom(req.params.code);
   if (!room) return res.status(404).json({ error: "Esa sala no existe o ya caducó." });
@@ -490,8 +588,8 @@ app.get("/api/rooms/:code/compare", (req, res) => {
     date: room.date,
     themeName: themeForRoom(room).name,
     themeIndex: room.themeIndex,
-    me: me.name,
-    partner: other.name,
+    meNameCipher: me.nameCipher,
+    partnerNameCipher: other.nameCipher,
     myCipher: me.answers,
     partnerCipher: other.answers,
   });
@@ -519,7 +617,10 @@ app.post("/api/rooms/:code/restore", (req, res) => {
   const code = String(req.params.code);
   const body = req.body || {};
   const playerId = String(body.playerId || "");
-  const name = String(body.name || "").trim().slice(0, 30);
+  // Nombre cifrado guardado en el teléfono; nunca en claro. Puede
+  // faltar si la sala se creó con una página anterior a la 1.3.1:
+  // en ese caso el teléfono lo cifra y lo envía después a /name.
+  const nameCipher = body.nameCipher === undefined ? null : body.nameCipher;
   const salt = String(body.salt || "");
   const date = String(body.date || "");
   const themeIndex = body.themeIndex;
@@ -528,7 +629,7 @@ app.post("/api/rooms/:code/restore", (req, res) => {
     return bad("Código de sala no válido.");
   }
   if (playerId.length < 8 || playerId.length > 64) return bad("Jugador no válido.");
-  if (!name) return bad("Escribe tu nombre para recuperar la sala.");
+  if (nameCipher !== null && !validCipher(nameCipher)) return bad("Nombre no válido.");
   if (!/^[A-Za-z0-9+/]+={0,2}$/.test(salt) || Buffer.from(salt, "base64").length !== 16) {
     return bad("Sal de la sala no válida.");
   }
@@ -552,9 +653,14 @@ app.post("/api/rooms/:code/restore", (req, res) => {
   if (dateMs !== todayMs) {
     return bad("Esa sala ya no se puede recuperar.");
   }
-  if (body.answers !== undefined &&
-      (typeof body.answers !== "string" || body.answers.length === 0 || body.answers.length > 512)) {
+  if (body.answers !== undefined && !validCipher(body.answers)) {
     return bad("Respuestas no válidas.");
+  }
+  // Sala cerrada hoy (ambos terminaron o pasaron 10 minutos): no
+  // se recrea desde la caché de ningún teléfono.
+  pruneClosedRooms();
+  if (closedRooms.has(code)) {
+    return res.status(410).json({ error: "Esa sala ya se cerró." });
   }
   let room = getRoom(code);
   let created = false;
@@ -562,7 +668,7 @@ app.post("/api/rooms/:code/restore", (req, res) => {
     if (rateLimited(clientIp(req), "createRoom")) {
       return res.status(429).json({ error: "Demasiados intentos. Espera un rato antes de volver a intentarlo." });
     }
-    room = { code, salt, date, themeIndex, createdAt: Date.now(), players: [] };
+    room = { code, salt, date, themeIndex, createdAt: Date.now(), completedAt: null, players: [] };
     rooms.set(code, room);
     stats.roomsCreated += 1;
     created = true;
@@ -572,22 +678,21 @@ app.post("/api/rooms/:code/restore", (req, res) => {
   let me = room.players.find((p) => p.id === playerId);
   if (!me) {
     if (room.players.length >= 2) return res.status(409).json({ error: "Esa sala ya tiene dos personas." });
-    me = { id: playerId, name, answers: null, themeIndex: null };
+    me = { id: playerId, nameCipher, answers: null, themeIndex: null, finished: false };
     room.players.push(me);
     if (!created) stats.roomsJoined += 1;
   }
+  if (nameCipher !== null && !me.nameCipher) me.nameCipher = nameCipher;
   if (body.answers !== undefined) {
-    const wasBothDone = room.players.length === 2 && room.players.every((p) => p.answers !== null);
     me.answers = body.answers;
     me.themeIndex = room.themeIndex;
     stats.answersSubmitted += 1;
-    const isBothDone = room.players.length === 2 && room.players.every((p) => p.answers !== null);
-    if (isBothDone && !wasBothDone) stats.roomsCompleted += 1;
+    if (noteCompletion(room)) stats.roomsCompleted += 1;
   }
   clearFails(clientIp(req));
   const st = roomState(room);
   res.json({
-    code: st.code, playerId: me.id, name: me.name, date: st.date, salt: st.salt,
+    code: st.code, playerId: me.id, nameCipher: me.nameCipher, date: st.date, salt: st.salt,
     themeIndex: st.themeIndex, themeName: st.themeName, done: me.answers !== null,
     players: st.players, bothDone: st.bothDone, restored: created,
   });
