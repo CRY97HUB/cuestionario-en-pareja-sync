@@ -74,6 +74,17 @@
           </div>
         </section>
 
+        <section class="panel hidden" id="recoverStreakPanel">
+          <h2>Recuperar el día en tu racha</h2>
+          <p class="sub">Terminaste el cuestionario de hoy, pero el resultado no quedó guardado en este teléfono. Escribe la puntuación que sacaron y se añade a tu historial.</p>
+          <label class="field-label" for="recoverScoreInput">Puntuación de hoy (0 a 10)</label>
+          <input class="text-input" id="recoverScoreInput" type="number" min="0" max="10" inputmode="numeric" placeholder="Ej.: 7" />
+          <div class="btn-row">
+            <button class="btn ghost" id="recoverStreakBtn">Añadir a mi racha</button>
+          </div>
+          <p class="msg" id="recoverStreakMsg"></p>
+        </section>
+
         <!-- Racha e historial: solo en este teléfono, sin cuentas. -->
         <section class="panel hidden" id="streakPanel">
           <h2>Su racha</h2>

@@ -648,6 +648,7 @@ async function resumeSession() {
 // Al abrir la página, retomar la sala guardada si todavía existe.
 resumeSession();
 renderStreak();
+checkRecoverStreak();
 // Calentar el cifrado en segundo plano: si los scripts no
 // llegaron, se recargan ahora y no al tocar «Crear sala».
 ensureSodium().catch(function () {});
@@ -1333,4 +1334,31 @@ document.getElementById("restoreBtn").addEventListener("click", async function (
     msg.textContent = "No se pudo restaurar: esa sala ya se cerró o ya terminaste hoy.";
     msg.className = "msg err";
   }
+});
+
+/* ---------- Recuperar el día en la racha ----------
+ * Si hoy se completó (marca de Terminar) pero el resultado no
+ * quedó en el historial de este teléfono —por ejemplo, la
+ * comparativa nunca se mostró aquí—, se ofrece añadirlo a mano. */
+function checkRecoverStreak() {
+  var panel = document.getElementById("recoverStreakPanel");
+  if (!panel) return;
+  var today = cubaTodayStrLocal();
+  var done = localStorage.getItem("cq-done-date") === today
+    || (localStorage.getItem("cq-date") === today
+        && !!localStorage.getItem("cq-submitted"));
+  var has = loadHistory().some(function (e) { return e.date === today; });
+  panel.classList.toggle("hidden", !(done && !has));
+}
+document.getElementById("recoverStreakBtn").addEventListener("click", function () {
+  var msg = document.getElementById("recoverStreakMsg");
+  var score = parseInt(document.getElementById("recoverScoreInput").value, 10);
+  if (!(score >= 0 && score <= 10)) {
+    msg.textContent = "Escribe una puntuación entre 0 y 10.";
+    msg.className = "msg err";
+    return;
+  }
+  recordResult({ date: cubaTodayStrLocal(), themeName: state.themeName || "Cuestionario de hoy", score: score });
+  renderStreak();
+  checkRecoverStreak();
 });
