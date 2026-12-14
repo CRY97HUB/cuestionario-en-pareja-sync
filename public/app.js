@@ -22,6 +22,51 @@
         fin: "Fin de año, en pareja",
         nuevo: "¡Feliz Año Nuevo, en pareja!"
       };
+
+      /* Copos de nieve cayendo (solo Navidad): lienzo ligero,
+         sin tocar los botones, pausa si la pestaña se oculta. */
+      function startSnow() {
+        var canvas = document.createElement("canvas");
+        canvas.className = "snow-canvas";
+        document.body.appendChild(canvas);
+        var ctx = canvas.getContext("2d");
+        var flakes = [];
+        function resize() {
+          canvas.width = window.innerWidth;
+          canvas.height = window.innerHeight;
+        }
+        resize();
+        window.addEventListener("resize", resize);
+        for (var i = 0; i < 70; i++) {
+          flakes.push({
+            x: Math.random(), y: Math.random(),
+            r: 1 + Math.random() * 2.6,
+            speed: .0006 + Math.random() * .0014,
+            sway: Math.random() * Math.PI * 2
+          });
+        }
+        var running = true;
+        document.addEventListener("visibilitychange", function () {
+          running = !document.hidden;
+          if (running) requestAnimationFrame(tick);
+        });
+        function tick() {
+          if (!running) return;
+          ctx.clearRect(0, 0, canvas.width, canvas.height);
+          ctx.fillStyle = "rgba(255,255,255,.85)";
+          flakes.forEach(function (f) {
+            f.y += f.speed;
+            f.sway += .01;
+            if (f.y > 1.02) { f.y = -.02; f.x = Math.random(); }
+            var x = (f.x + Math.sin(f.sway) * .008) * canvas.width;
+            ctx.beginPath();
+            ctx.arc(x, f.y * canvas.height, f.r, 0, Math.PI * 2);
+            ctx.fill();
+          });
+          requestAnimationFrame(tick);
+        }
+        requestAnimationFrame(tick);
+      }
       function applySeason() {
         var season = currentSeason();
         if (!season) return;
@@ -33,6 +78,7 @@
         if (wrap) wrap.insertBefore(banner, wrap.firstChild);
       }
       applySeason();
+      if (currentSeason() === "navidad") startSnow();
 var DEPENDS = 16;
 var state = {
   code: null, playerId: null, myName: "", date: "", themeName: "", themeIndex: null,

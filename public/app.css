@@ -303,3 +303,32 @@ body[data-season="fin"] .season-banner::before,
 body[data-season="fin"] .season-banner::after { content: " ✦ "; color: var(--lav); }
 body[data-season="nuevo"] .season-banner::before,
 body[data-season="nuevo"] .season-banner::after { content: " 🎆 "; }
+
+/* Navidad: bordes nevados, luces enrolladas y copos cayendo. */
+body[data-season="navidad"] .how,
+body[data-season="navidad"] section.panel,
+body[data-season="navidad"] .btn,
+body[data-season="navidad"] .chip,
+body[data-season="navidad"] input {
+  border-color: rgba(240, 248, 255, .55);
+  box-shadow: 0 -3px 0 0 rgba(255,255,255,.85) inset,
+              0 2px 10px rgba(190, 225, 255, .18);
+}
+body[data-season="navidad"] .how,
+body[data-season="navidad"] section.panel { position: relative; }
+body[data-season="navidad"] .how::before,
+body[data-season="navidad"] section.panel::before {
+  content: ""; position: absolute; left: 14px; right: 14px; top: -7px; height: 12px;
+  background:
+    radial-gradient(circle 5px at 10px 6px, #ffd166 98%, transparent),
+    radial-gradient(circle 5px at 50px 6px, #e5484d 98%, transparent),
+    radial-gradient(circle 5px at 90px 6px, #7be0b8 98%, transparent),
+    radial-gradient(circle 5px at 130px 6px, #a9c6ff 98%, transparent);
+  background-size: 160px 12px; background-repeat: repeat-x;
+  filter: drop-shadow(0 0 5px rgba(255, 209, 102, .8));
+  pointer-events: none;
+}
+.snow-canvas {
+  position: fixed; inset: 0; width: 100%; height: 100%;
+  pointer-events: none; z-index: 40;
+}
