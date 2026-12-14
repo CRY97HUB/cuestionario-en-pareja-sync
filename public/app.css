@@ -283,12 +283,12 @@ body[data-season="navidad"] {
 }
 body[data-season="fin"] {
   --bg: #171208; --bg-soft: #201809; --card: #271d0d; --card-2: #322612;
-  --line: #4d3a1a; --pink: #e8b64c; --pink-deep: #3d2f10; --lav: #f0d9a0;
+  --line: #4d3a1a; --lav: #f0d9a0;
   --violet: #b8860b; --violet-deep: #96700a; --muted: #ddc99a; --faint: #b39f6e;
 }
 body[data-season="nuevo"] {
   --bg: #0a1226; --bg-soft: #0f1a36; --card: #142242; --card-2: #1a2c54;
-  --line: #2a4176; --pink: #ffd166; --pink-deep: #3d3210; --lav: #a9c6ff;
+  --line: #2a4176; --lav: #a9c6ff;
   --violet: #3d6bd8; --violet-deep: #2f56b5; --muted: #bccdf2; --faint: #8ea6d8;
 }
 .season-banner {
