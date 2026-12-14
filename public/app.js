@@ -1444,6 +1444,9 @@ document.getElementById("linkCreateBtn").addEventListener("click", async functio
     });
     document.getElementById("linkCode").textContent = r.code;
     document.getElementById("linkCodeBox").classList.remove("hidden");
+    document.getElementById("linkWaBtn").href =
+      "https://wa.me/?text=" + encodeURIComponent(
+        "Vincula tu teléfono con el mío en En pareja: abre la app, toca «Ingresar código» y escribe " + r.code + " (caduca en 10 minutos).");
     setLinkMsg("Dile este código a tu pareja; caduca en 10 minutos.", true);
     var deadline = Date.now() + 10 * 60 * 1000;
     clearInterval(linkPollTimer);
