@@ -208,8 +208,8 @@ public class MainActivity extends Activity {
         loadingView = new LinearLayout(this);
         loadingView.setOrientation(LinearLayout.VERTICAL);
         loadingView.setGravity(Gravity.CENTER);
-        final int season = Season.current();
-        loadingView.setBackgroundColor(Color.parseColor(Season.background(season)));
+        // Pantalla de carga original, sin tono de temporada.
+        loadingView.setBackgroundColor(Color.parseColor("#120e1f"));
         loadingView.setLayoutParams(new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.MATCH_PARENT));
@@ -220,10 +220,9 @@ public class MainActivity extends Activity {
         logoParams.gravity = Gravity.CENTER_HORIZONTAL;
         loadingView.addView(logo, logoParams);
         TextView label = new TextView(this);
-        String greeting = Season.greeting(season);
-        label.setText(greeting != null ? greeting + "\nCargando" : "Cargando");
+        label.setText("Cargando");
         label.setTextSize(22);
-        label.setTextColor(Color.parseColor(Season.accent(season)));
+        label.setTextColor(Color.parseColor("#f0568f"));
         label.setGravity(Gravity.CENTER);
         label.setPadding(0, 24, 0, 24);
         loadingView.addView(label);
