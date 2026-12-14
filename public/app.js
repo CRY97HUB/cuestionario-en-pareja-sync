@@ -1597,7 +1597,17 @@ document.getElementById("updateBtn").addEventListener("click", function () {
   var msg = document.getElementById("updateMsg");
   var bridge = window.EnPareja;
   var fn = bridge && (bridge.checkUpdates || bridge.checkForUpdates || bridge.buscarActualizaciones);
-  if (fn) { fn.call(bridge); msg.textContent = "Buscando actualizaciones…"; msg.className = "msg ok"; }
+  if (fn) {
+    fn.call(bridge);
+    msg.textContent = "Buscando actualizaciones…";
+    msg.className = "msg ok";
+    setTimeout(function () {
+      if (msg.textContent === "Buscando actualizaciones…") {
+        msg.textContent = "Si hay una versión nueva, la app mostrará el aviso; si no, ya tienes la última.";
+        msg.className = "msg";
+      }
+    }, 10000);
+  }
   else {
     msg.textContent = "En el navegador no hay actualizaciones que buscar; en la app, este botón las busca.";
     msg.className = "msg";
