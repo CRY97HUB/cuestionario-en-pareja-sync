@@ -9,10 +9,17 @@
     <link rel="apple-touch-icon" href="icon-192.png" />
     <link rel="manifest" href="manifest.json" />
     <title>Cuestionario en pareja · Sala sincronizada</title>
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;700;800&family=Nunito:ital,wght@0,400;0,600;0,700;0,800;1,600&display=swap" rel="stylesheet" />
     <style>
+      /* Fuentes propias (Baloo 2 y Nunito, subconjunto latino):
+         sin Google Fonts, nadie externo ve la IP del visitante. */
+@font-face{font-family:'Baloo 2';font-style:normal;font-weight:600;font-display:swap;src:url('fonts/Baloo2-600.woff2') format('woff2');}
+@font-face{font-family:'Baloo 2';font-style:normal;font-weight:700;font-display:swap;src:url('fonts/Baloo2-700.woff2') format('woff2');}
+@font-face{font-family:'Baloo 2';font-style:normal;font-weight:800;font-display:swap;src:url('fonts/Baloo2-800.woff2') format('woff2');}
+@font-face{font-family:'Nunito';font-style:italic;font-weight:600;font-display:swap;src:url('fonts/Nunito-600-italic.woff2') format('woff2');}
+@font-face{font-family:'Nunito';font-style:normal;font-weight:400;font-display:swap;src:url('fonts/Nunito-400.woff2') format('woff2');}
+@font-face{font-family:'Nunito';font-style:normal;font-weight:600;font-display:swap;src:url('fonts/Nunito-600.woff2') format('woff2');}
+@font-face{font-family:'Nunito';font-style:normal;font-weight:700;font-display:swap;src:url('fonts/Nunito-700.woff2') format('woff2');}
+@font-face{font-family:'Nunito';font-style:normal;font-weight:800;font-display:swap;src:url('fonts/Nunito-800.woff2') format('woff2');}
       :root {
         --bg: #120e1f;
         --bg-soft: #181129;
@@ -401,6 +408,10 @@
         <div class="finish-zone">
           <a class="btn wa" id="shareScoreBtn" href="#" target="_blank" rel="noopener">Compartir puntuación por WhatsApp</a>
           <div class="btn-row">
+            <button class="btn" id="shareImageBtn">Compartir resultados como imagen</button>
+            <button class="btn" id="saveImageBtn">Guardar resultados en imagen</button>
+          </div>
+          <div class="btn-row">
             <button class="btn" id="doneBtn">Terminar</button>
           </div>
           <p class="finish-note">Tu resultado se queda aquí hasta que pulses Terminar.</p>
@@ -633,7 +644,7 @@
         var cmp;
         try {
           if (!state.questions.length) await loadRoomQuestions();
-          cmp = await api("/api/rooms/" + encodeURIComponent(state.code) + "/compare?playerId=" + encodeURIComponent(state.playerId));
+          cmp = await api("/api/rooms/" + encodeURIComponent(state.code) + "/compare", { headers: { "x-player-id": state.playerId } });
         } catch (e) {
           if (!retried && /no existe o ya caducó|No perteneces/.test(e.message)) {
             var r = await restoreRoom();
@@ -950,7 +961,7 @@
        * devuelve las preguntas del tema guardado en la sala, así
        * los dos responden el mismo tema aunque el día cambie. */
       async function loadRoomQuestions() {
-        const r = await api("/api/rooms/" + encodeURIComponent(state.code) + "/questions?playerId=" + encodeURIComponent(state.playerId));
+        const r = await api("/api/rooms/" + encodeURIComponent(state.code) + "/questions", { headers: { "x-player-id": state.playerId } });
         state.date = r.date;
         state.themeIndex = r.themeIndex;
         state.themeName = r.themeName;
@@ -1223,6 +1234,7 @@
         // Racha e historial: se guarda en este teléfono.
         recordResult(cmp);
         // Compartir la puntuación, sin revelar las respuestas.
+        lastCmp = cmp;
         var shareMsg = "Hoy sacamos " + cmp.score + " de 10 en «" + cmp.themeName + "» en nuestro cuestionario en pareja.";
         document.getElementById("shareScoreBtn").href = "https://wa.me/?text=" + encodeURIComponent(shareMsg);
         // Pregunta destacada del día, arriba del todo.
@@ -1295,6 +1307,65 @@
        * historial de resultados. El servidor sigue sin guardar nada
        * después de que la sala termina. */
       var justFinished = false;
+      var lastCmp = null;
+
+      /* Imagen de resultados: tema, total y desglose, sin revelar
+         respuestas. Se dibuja en un canvas en el teléfono. */
+      function scoreImageBlob(cb) {
+        var cmp = lastCmp;
+        if (!cmp) return;
+        var c = document.createElement("canvas");
+        c.width = 1080; c.height = 1350;
+        var x = c.getContext("2d");
+        x.fillStyle = "#120e1f"; x.fillRect(0, 0, 1080, 1350);
+        x.textAlign = "center";
+        x.font = "120px 'Baloo 2', sans-serif";
+        x.fillStyle = "#f0568f"; x.fillText("♥", 480, 230);
+        x.fillStyle = "#bcabf5"; x.fillText("♥", 600, 230);
+        x.fillStyle = "#f3effc";
+        x.font = "800 64px 'Baloo 2', sans-serif";
+        x.fillText("Cuestionario en pareja", 540, 360);
+        x.fillStyle = "#b6aad6";
+        x.font = "600 48px 'Nunito', sans-serif";
+        x.fillText("«" + cmp.themeName + "»", 540, 450);
+        x.fillStyle = "#f3effc";
+        x.font = "800 220px 'Baloo 2', sans-serif";
+        x.fillText(cmp.score + " de 10", 540, 730);
+        x.font = "700 52px 'Nunito', sans-serif";
+        x.fillStyle = "#7be0b8";
+        x.fillText(cmp.perfect + (cmp.perfect === 1 ? " perfecta" : " perfectas"), 540, 860);
+        x.fillStyle = "#ffc46b";
+        x.fillText(cmp.partial + (cmp.partial === 1 ? " parcial" : " parciales"), 540, 950);
+        x.fillStyle = "#ff8f8f";
+        x.fillText(cmp.none + " sin coincidencia", 540, 1040);
+        x.fillStyle = "#8d81b3";
+        x.font = "600 40px 'Nunito', sans-serif";
+        x.fillText("Un cuestionario nuevo cada día", 540, 1220);
+        c.toBlob(cb, "image/png");
+      }
+      document.getElementById("shareImageBtn").addEventListener("click", function () {
+        scoreImageBlob(function (blob) {
+          if (!blob) return;
+          var file = new File([blob], "resultados-en-pareja.png", { type: "image/png" });
+          if (navigator.canShare && navigator.canShare({ files: [file] })) {
+            navigator.share({ files: [file], title: "Cuestionario en pareja" }).catch(function () {});
+          } else {
+            downloadBlob(blob);
+          }
+        });
+      });
+      document.getElementById("saveImageBtn").addEventListener("click", function () {
+        scoreImageBlob(function (blob) { if (blob) downloadBlob(blob); });
+      });
+      function downloadBlob(blob) {
+        var a = document.createElement("a");
+        a.href = URL.createObjectURL(blob);
+        a.download = "resultados-en-pareja.png";
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(function () { URL.revokeObjectURL(a.href); }, 4000);
+      }
 
       // Avance: las respuestas marcadas se guardan pregunta a
       // pregunta; si se cierra la pestaña, al volver están ahí.
