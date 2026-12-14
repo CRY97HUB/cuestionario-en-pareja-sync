@@ -1473,23 +1473,25 @@ function doneTodayLocal() {
 }
 function refreshLinkUI() {
   var linked = !!localStorage.getItem("cq-link-secret");
-  // Sin vincular, «Vincular dispositivos» es lo primero de
-  // Inicio, por encima del encabezado; vinculado, vuelve tras él.
+  // Sin vincular, «Vincular dispositivos» es lo primero de Inicio.
+  // Vinculado: solo con quién está vinculado y desvincular, bajo la racha.
   var linkPanel = document.getElementById("linkPanel");
   var tabInicio = document.getElementById("tab-inicio");
+  var streakPanel = document.getElementById("streakPanel");
+  var linkActions = document.getElementById("linkActionsRow");
+  if (linkActions) linkActions.classList.toggle("hidden", linked);
   if (linkPanel && tabInicio) {
-    if (!linked && tabInicio.firstChild !== linkPanel) {
+    if (!linked) {
       tabInicio.insertBefore(linkPanel, tabInicio.firstChild);
-    } else if (linked && tabInicio.firstChild === linkPanel) {
-      var head = tabInicio.querySelector(".day-head");
-      tabInicio.insertBefore(linkPanel, head ? head.nextSibling : null);
+    } else if (streakPanel && streakPanel.parentNode === tabInicio) {
+      tabInicio.insertBefore(linkPanel, streakPanel.nextSibling);
     }
   }
   var playBtn = document.getElementById("playBtn");
   var playNote = document.getElementById("playNote");
   document.getElementById("unlinkRow").classList.toggle("hidden", !linked);
   document.getElementById("linkStatus").textContent = linked
-    ? "Dispositivos vinculados: la sala de hoy se abre sola con «Jugar»."
+    ? "Vinculado con tu pareja. La sala de hoy se abre sola con «Jugar»."
     : "Vincula este teléfono con el de tu pareja una sola vez y la sala de cada día se abrirá sola, sin teclear códigos.";
   if (!linked) {
     playBtn.disabled = true;
