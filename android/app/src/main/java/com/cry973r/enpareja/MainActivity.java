@@ -8,6 +8,10 @@ import android.os.Bundle;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.Button;
+import android.widget.FrameLayout;
+import android.widget.ProgressBar;
+import android.widget.TextView;
+import android.view.Gravity;
 import android.widget.LinearLayout;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceRequest;
@@ -30,6 +34,8 @@ public class MainActivity extends Activity {
             "cuestionario-en-pareja-sync.onrender.com";
 
     private WebView webView;
+    private LinearLayout loadingView;
+    private ProgressBar loadingBar;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -50,8 +56,19 @@ public class MainActivity extends Activity {
         settings.setSupportZoom(false);
         settings.setMediaPlaybackRequiresUserGesture(false);
 
-        webView.setWebChromeClient(new WebChromeClient());
+        webView.setWebChromeClient(new WebChromeClient() {
+            @Override
+            public void onProgressChanged(WebView view, int newProgress) {
+                if (loadingBar != null) loadingBar.setProgress(newProgress);
+                if (newProgress >= 100) hideLoading();
+            }
+        });
         webView.setWebViewClient(new WebViewClient() {
+            @Override
+            public void onPageFinished(WebView view, String url) {
+                hideLoading();
+            }
+
             @Override
             public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
                 return handleUrl(request.getUrl());
@@ -69,9 +86,15 @@ public class MainActivity extends Activity {
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
         root.setBackgroundColor(Color.parseColor("#120e1f"));
-        webView.setLayoutParams(new LinearLayout.LayoutParams(
+        FrameLayout frame = new FrameLayout(this);
+        frame.setLayoutParams(new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
-        root.addView(webView);
+        webView.setLayoutParams(new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT));
+        frame.addView(webView);
+        frame.addView(buildLoadingView());
+        root.addView(frame);
         Button updateBtn = new Button(this);
         updateBtn.setText("En pareja " + Updater.installedVersionName(this)
                 + " · Buscar actualizaciones");
@@ -96,6 +119,43 @@ public class MainActivity extends Activity {
         }
 
         Updater.checkOnLaunch(this);
+    }
+
+    /** Pantalla de carga propia: tapa la página negra de Render
+     *  mientras el servicio despierta. */
+    private View buildLoadingView() {
+        loadingView = new LinearLayout(this);
+        loadingView.setOrientation(LinearLayout.VERTICAL);
+        loadingView.setGravity(Gravity.CENTER);
+        loadingView.setBackgroundColor(Color.parseColor("#120e1f"));
+        loadingView.setLayoutParams(new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT));
+        TextView hearts = new TextView(this);
+        hearts.setText("♥ ♥");
+        hearts.setTextSize(44);
+        hearts.setTextColor(Color.parseColor("#ff6b9d"));
+        hearts.setGravity(Gravity.CENTER);
+        loadingView.addView(hearts);
+        TextView label = new TextView(this);
+        label.setText("Cargando");
+        label.setTextSize(22);
+        label.setTextColor(Color.parseColor("#cdbffa"));
+        label.setGravity(Gravity.CENTER);
+        label.setPadding(0, 24, 0, 24);
+        loadingView.addView(label);
+        loadingBar = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
+        loadingBar.setMax(100);
+        loadingBar.setProgress(5);
+        LinearLayout.LayoutParams barParams = new LinearLayout.LayoutParams(480,
+                ViewGroup.LayoutParams.WRAP_CONTENT);
+        barParams.gravity = Gravity.CENTER_HORIZONTAL;
+        loadingView.addView(loadingBar, barParams);
+        return loadingView;
+    }
+
+    private void hideLoading() {
+        if (loadingView != null) loadingView.setVisibility(View.GONE);
     }
 
     @Override

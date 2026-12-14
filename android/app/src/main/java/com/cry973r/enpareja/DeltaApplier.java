@@ -6,6 +6,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
+import java.util.zip.GZIPInputStream;
 
 /**
  * Aplica un parche diferencial ENP1 sobre el APK instalado para
@@ -19,10 +20,23 @@ public final class DeltaApplier {
     private DeltaApplier() {}
 
     public static byte[] apply(byte[] oldApk, InputStream patchIn) throws IOException {
-        DataInputStream in = new DataInputStream(patchIn);
-        byte[] magic = new byte[4];
-        in.readFully(magic);
-        if (!"ENP1".equals(new String(magic, StandardCharsets.US_ASCII))) {
+        // ENP1: parche sin comprimir. ENP2: cabecera ENP2 seguida del
+        // parche ENP1 comprimido con gzip (desde la 1.3).
+        byte[] all = readAll(patchIn);
+        if (all.length < 4) throw new IOException("Parche no válido");
+        String magic = new String(all, 0, 4, StandardCharsets.US_ASCII);
+        InputStream body;
+        if ("ENP2".equals(magic)) {
+            body = new GZIPInputStream(new java.io.ByteArrayInputStream(all, 4, all.length - 4));
+        } else if ("ENP1".equals(magic)) {
+            body = new java.io.ByteArrayInputStream(all);
+        } else {
+            throw new IOException("Parche no válido");
+        }
+        DataInputStream in = new DataInputStream(body);
+        byte[] innerMagic = new byte[4];
+        in.readFully(innerMagic);
+        if (!"ENP1".equals(new String(innerMagic, StandardCharsets.US_ASCII))) {
             throw new IOException("Parche no válido");
         }
         int chunks = in.readInt();
@@ -50,6 +64,14 @@ public final class DeltaApplier {
                 throw new IOException("Trozo desconocido");
             }
         }
+        return out.toByteArray();
+    }
+
+    private static byte[] readAll(InputStream in) throws IOException {
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        byte[] buf = new byte[8192];
+        int n;
+        while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
         return out.toByteArray();
     }
 

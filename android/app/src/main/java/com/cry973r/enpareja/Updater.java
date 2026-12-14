@@ -35,22 +35,24 @@ public final class Updater {
 
     private static final String UPDATE_JSON =
             "https://github.com/CRY97HUB/cuestionario-en-pareja-sync/releases/latest/download/update.json";
-    private static final long CHECK_INTERVAL_MS = 6L * 60 * 60 * 1000;
 
     private Updater() {}
 
+    /** Automática: solo en la primera apertura de cada día. */
     public static void checkOnLaunch(Activity activity) {
-        long last = activity.getSharedPreferences("updater", Context.MODE_PRIVATE)
-                .getLong("lastCheck", 0);
-        if (System.currentTimeMillis() - last < CHECK_INTERVAL_MS) return;
+        String today = new java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US)
+                .format(new java.util.Date());
+        String lastDay = activity.getSharedPreferences("updater", Context.MODE_PRIVATE)
+                .getString("lastCheckDay", "");
+        if (today.equals(lastDay)) return;
         activity.getSharedPreferences("updater", Context.MODE_PRIVATE)
-                .edit().putLong("lastCheck", System.currentTimeMillis()).apply();
+                .edit().putString("lastCheckDay", today).apply();
         new Thread(new Runnable() {
             @Override public void run() { check(activity, false); }
         }).start();
     }
 
-/** Comprobación manual desde el botón: sin límite de 6 horas. */
+    /** Comprobación manual desde el botón: siempre al momento. */
     public static void checkManually(final Activity activity) {
         toast(activity, "Buscando actualizaciones…");
         new Thread(new Runnable() {
