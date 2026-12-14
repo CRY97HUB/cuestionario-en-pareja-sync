@@ -385,10 +385,13 @@ function cubaTodayStrLocal() {
     String(cubaNow.getUTCMonth() + 1).padStart(2, "0") +
     String(cubaNow.getUTCDate()).padStart(2, "0");
 }
-async function restoreRoom() {
+async function restoreRoom(manualCode) {
   // Día ya completado en este teléfono: la sala no se recrea.
   if (localStorage.getItem("cq-done-date") === cubaTodayStrLocal()) return null;
   var code = localStorage.getItem("cq-room");
+  // Restaurar nunca es automático: hay que escribir el código
+  // en el apartado «Restaurar sala» y debe coincidir con el guardado.
+  if (!manualCode || manualCode !== code) return null;
   var playerId = localStorage.getItem("cq-player");
   var name = localStorage.getItem("cq-name");
   var nameCipher = localStorage.getItem("cq-name-cipher");
@@ -617,11 +620,14 @@ async function resumeSession() {
     // La sala no está en el servidor (reinicio o sueño del
     // servicio): se reconstruye desde lo guardado en el
     // teléfono antes de darla por perdida.
-    var restored = await restoreRoom();
-    if (restored) {
-      try { await enterRoom(restored); return true; } catch (e2) {}
+    // No se restaura sola: lo guardado se conserva para que la
+    // persona la restaure a mano escribiendo el código en
+    // «Restaurar sala», si quiere.
+    var rm = document.getElementById("restoreMsg");
+    if (rm) {
+      rm.textContent = "Tienes una sala de hoy guardada en este teléfono. Si desapareció del servidor, escribe su código aquí para restaurarla.";
+      rm.className = "msg";
     }
-    clearRoomLocal();
     // La sala guardada ya no existe: si hoy tampoco hay tema,
     // la tarjeta de medianoche cubre la página hasta medianoche.
     if (noThemeToday) showMidnightOverlay();
@@ -900,7 +906,7 @@ async function pollOnce() {
         if (r.bothDone) await finishWait();
         return;
       }
-      waitMsg.textContent = e.message;
+      waitMsg.textContent = "Tu sala ya no está en el servidor. Ve a la pantalla principal y restaúrala escribiendo su código en «Restaurar sala».";
       waitMsg.className = "msg err";
       stopPolling();
       return;
@@ -1289,4 +1295,32 @@ document.getElementById("doneBtn").addEventListener("click", function () {
   document.getElementById("roomMsg").textContent = "";
   renderStreak();
   show("roomScreen");
+});
+
+/* ---------- Restaurar sala: solo a mano, con su código ---------- */
+document.getElementById("restoreBtn").addEventListener("click", async function () {
+  var msg = document.getElementById("restoreMsg");
+  var code = document.getElementById("restoreCodeInput").value.trim();
+  if (code.length !== 8) {
+    msg.textContent = "El código tiene 8 caracteres.";
+    msg.className = "msg err";
+    return;
+  }
+  if (code !== localStorage.getItem("cq-room")) {
+    msg.textContent = "Ese código no coincide con la sala guardada en este teléfono; no se puede restaurar desde aquí.";
+    msg.className = "msg err";
+    return;
+  }
+  msg.textContent = "Restaurando tu sala…";
+  msg.className = "msg";
+  var r = await restoreRoom(code);
+  if (r) {
+    msg.textContent = "";
+    try { await enterRoom(r); } catch (e) {
+      msg.textContent = e.message; msg.className = "msg err";
+    }
+  } else {
+    msg.textContent = "No se pudo restaurar: esa sala ya se cerró o ya terminaste hoy.";
+    msg.className = "msg err";
+  }
 });

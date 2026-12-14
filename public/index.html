@@ -61,6 +61,14 @@
             <button class="btn ghost" id="joinBtn">Unirme a la sala</button>
           </div>
           <p class="msg" id="roomMsg"></p>
+          <div class="divider">Restaurar sala</div>
+          <p class="sub">Si el servicio se reinició y tu sala de hoy desapareció, escribe aquí su código para restaurarla desde este teléfono. No se restaura sola.</p>
+          <label class="field-label" for="restoreCodeInput">Código de la sala a restaurar</label>
+          <input class="text-input code" id="restoreCodeInput" type="text" maxlength="8" placeholder="8 caracteres" autocomplete="off" autocapitalize="off" spellcheck="false" />
+          <div class="btn-row">
+            <button class="btn ghost" id="restoreBtn">Restaurar sala</button>
+          </div>
+          <p class="msg" id="restoreMsg"></p>
           <div class="btn-row hidden" id="installRow">
             <button class="btn ghost" id="installBtn">Instalar la app en este teléfono</button>
           </div>
