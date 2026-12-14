@@ -193,9 +193,11 @@
         <section class="panel">
           <h2>Notificaciones</h2>
           <p class="sub">Aviso cuando el nuevo cuestionario esté disponible para responder, a medianoche hora de Cuba.</p>
-          <div class="btn-row">
-            <button class="btn ghost" id="notifyBtn">Activar notificaciones</button>
-          </div>
+          <label class="switch-row">
+            <span>Notificaciones diarias</span>
+            <input type="checkbox" id="notifySwitch" role="switch" aria-label="Notificaciones diarias" />
+            <span class="switch-track"><span class="switch-thumb"></span></span>
+          </label>
           <p class="msg" id="notifyMsg"></p>
         </section>
 

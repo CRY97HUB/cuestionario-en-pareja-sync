@@ -1555,7 +1555,19 @@ function setNotifyMsg(text, ok) {
   var m = document.getElementById("notifyMsg");
   if (m) { m.textContent = text; m.className = "msg " + (ok ? "ok" : "err"); }
 }
-document.getElementById("notifyBtn").addEventListener("click", async function () {
+var notifySwitch = document.getElementById("notifySwitch");
+function refreshNotifySwitch() {
+  if (notifySwitch) notifySwitch.checked = localStorage.getItem("cq-notify") === "1";
+}
+refreshNotifySwitch();
+notifySwitch.addEventListener("change", async function () {
+  if (!notifySwitch.checked) {
+    try { localStorage.removeItem("cq-notify"); } catch (e) {}
+    clearTimeout(notifyTimer);
+    if (window.EnPareja && EnPareja.cancelDailyNotification) EnPareja.cancelDailyNotification();
+    setNotifyMsg("Notificaciones desactivadas.", true);
+    return;
+  }
   if (window.EnPareja && EnPareja.scheduleDailyNotification) {
     EnPareja.scheduleDailyNotification();
     try { localStorage.setItem("cq-notify", "1"); } catch (e) {}
@@ -1563,6 +1575,7 @@ document.getElementById("notifyBtn").addEventListener("click", async function ()
     return;
   }
   if (!("Notification" in window)) {
+    notifySwitch.checked = false;
     setNotifyMsg("Este navegador no soporta notificaciones. En la app sí se puede activar.");
     return;
   }
@@ -1573,6 +1586,7 @@ document.getElementById("notifyBtn").addEventListener("click", async function ()
     scheduleWebNotification();
     setNotifyMsg("Notificaciones activadas: avisaremos a medianoche mientras la página o la app instalada sigan abiertas.", true);
   } else {
+    notifySwitch.checked = false;
     setNotifyMsg("Notificaciones no permitidas. Puedes permitirlas en los ajustes del navegador.");
   }
 });
