@@ -169,7 +169,7 @@ function activateTab(name) {
     btn.classList.toggle("active", t === name);
     btn.setAttribute("aria-selected", t === name ? "true" : "false");
   });
-  window.scrollTo({ top: 0, behavior: "smooth" });
+  window.scrollTo(0, 0);
 }
 function setTabsLocked(locked) {
   tabsLocked = locked;
