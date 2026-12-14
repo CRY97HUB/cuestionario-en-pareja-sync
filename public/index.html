@@ -74,6 +74,34 @@
           </div>
         </section>
 
+        <section class="panel" id="linkPanel">
+          <h2>Vincular dispositivos</h2>
+          <p class="sub" id="linkStatus">Vincula este teléfono con el de tu pareja una sola vez y la sala de cada día se abrirá sola, sin teclear códigos.</p>
+          <div class="btn-row two">
+            <button class="btn" id="linkCreateBtn">Crear código</button>
+            <button class="btn ghost" id="linkRedeemToggleBtn">Ingresar código</button>
+          </div>
+          <div class="code-box hidden" id="linkCodeBox">
+            <div class="code-label">Código de vinculación (caduca en 10 minutos)</div>
+            <div class="code" id="linkCode">—</div>
+          </div>
+          <div class="hidden" id="linkRedeemBox">
+            <label class="field-label" for="linkCodeInput">Código de vinculación de tu pareja</label>
+            <input class="text-input code" id="linkCodeInput" type="text" maxlength="8" placeholder="8 caracteres" autocomplete="off" autocapitalize="off" spellcheck="false" />
+            <div class="btn-row">
+              <button class="btn" id="linkRedeemBtn">Vincular</button>
+            </div>
+          </div>
+          <div class="btn-row">
+            <button class="btn" id="playBtn" disabled>Jugar</button>
+          </div>
+          <p class="sub" id="playNote"></p>
+          <div class="btn-row hidden" id="unlinkRow">
+            <button class="btn ghost" id="unlinkBtn">Desvincular este teléfono</button>
+          </div>
+          <p class="msg" id="linkMsg"></p>
+        </section>
+
         <section class="panel hidden" id="recoverStreakPanel">
           <h2>Recuperar el día en tu racha</h2>
           <p class="sub">Terminaste el cuestionario de hoy, pero el resultado no quedó guardado en este teléfono. Escribe la puntuación que sacaron y se añade a tu historial.</p>

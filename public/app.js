@@ -1362,3 +1362,182 @@ document.getElementById("recoverStreakBtn").addEventListener("click", function (
   renderStreak();
   checkRecoverStreak();
 });
+
+/* ---------- Vinculación de dispositivos (debug 1.4) ----------
+ * Intercambio X25519 efímero: el servidor solo releva claves
+ * públicas; el secreto compartido se deriva en cada teléfono y
+ * nunca viaja. Se guarda cifrado en reposo con una clave local
+ * del dispositivo (secretbox). Limitación honesta: en WebView/
+ * localStorage esa clave local vive en el mismo almacenamiento,
+ * así que el cifrado en reposo protege ante una copia suelta del
+ * secreto, no ante quien tenga acceso completo a los datos de la
+ * app; la protección fuerte requeriría Android Keystore nativo.
+ * El secreto solo se descifra en memoria al usarlo. */
+var LINK_CODE_CHARS = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789";
+function b64(bytes) { return sodium.to_base64(bytes, sodium.base64_variants.ORIGINAL); }
+function unb64(text) { return sodium.from_base64(text, sodium.base64_variants.ORIGINAL); }
+function linkDeviceKey() {
+  var k = localStorage.getItem("cq-link-device-key");
+  if (!k) {
+    k = b64(sodium.randombytes_buf(32));
+    localStorage.setItem("cq-link-device-key", k);
+  }
+  return unb64(k);
+}
+function storeLinkSecret(secret) {
+  var nonce = sodium.randombytes_buf(sodium.crypto_secretbox_NONCEBYTES);
+  var ct = sodium.crypto_secretbox_easy(secret, nonce, linkDeviceKey());
+  var packed = new Uint8Array(nonce.length + ct.length);
+  packed.set(nonce, 0); packed.set(ct, nonce.length);
+  localStorage.setItem("cq-link-secret", b64(packed));
+  if (!localStorage.getItem("cq-link-device-id")) {
+    localStorage.setItem("cq-link-device-id", b64(sodium.randombytes_buf(16)));
+  }
+}
+function loadLinkSecret() {
+  var packedB64 = localStorage.getItem("cq-link-secret");
+  if (!packedB64) return null;
+  try {
+    var packed = unb64(packedB64);
+    var nonce = packed.slice(0, sodium.crypto_secretbox_NONCEBYTES);
+    var ct = packed.slice(sodium.crypto_secretbox_NONCEBYTES);
+    return sodium.crypto_secretbox_open_easy(ct, nonce, linkDeviceKey());
+  } catch (e) { return null; }
+}
+function deriveLinkSecret(myPrivateKey, partnerPublicKeyB64) {
+  var shared = sodium.crypto_scalarmult(myPrivateKey, unb64(partnerPublicKeyB64));
+  return sodium.crypto_generichash(32, shared, null);
+}
+function linkHash(secret, label) {
+  return sodium.crypto_generichash(32, sodium.from_string(label), secret);
+}
+function dailyRoomData(secret) {
+  var date = cubaTodayStrLocal();
+  var codeBytes = linkHash(secret, "en-pareja-sala-" + date);
+  var code = "";
+  for (var i = 0; code.length < 8 && i < codeBytes.length; i++) {
+    if (codeBytes[i] < 248) code += LINK_CODE_CHARS[codeBytes[i] % 62];
+  }
+  var salt = b64(linkHash(secret, "en-pareja-sal-" + date).slice(0, 16));
+  var deviceId = localStorage.getItem("cq-link-device-id") || "";
+  var playerId = b64(linkHash(secret, "en-pareja-jugador-" + date + "-" + deviceId).slice(0, 18))
+    .replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+  return { code: code, salt: salt, playerId: playerId, date: date };
+}
+function doneTodayLocal() {
+  var today = cubaTodayStrLocal();
+  if (localStorage.getItem("cq-done-date") === today) return true;
+  return loadHistory().some(function (e) { return e.date === today; });
+}
+function refreshLinkUI() {
+  var linked = !!localStorage.getItem("cq-link-secret");
+  var playBtn = document.getElementById("playBtn");
+  var playNote = document.getElementById("playNote");
+  document.getElementById("unlinkRow").classList.toggle("hidden", !linked);
+  document.getElementById("linkStatus").textContent = linked
+    ? "Dispositivos vinculados: la sala de hoy se abre sola con «Jugar»."
+    : "Vincula este teléfono con el de tu pareja una sola vez y la sala de cada día se abrirá sola, sin teclear códigos.";
+  if (!linked) {
+    playBtn.disabled = true;
+    playNote.textContent = "Vincula los dispositivos para jugar sin código, o usa el código manual de arriba.";
+  } else if (doneTodayLocal()) {
+    playBtn.disabled = true;
+    playNote.textContent = "Ya completaron el cuestionario de hoy. El próximo tema llega a medianoche.";
+  } else {
+    playBtn.disabled = false;
+    playNote.textContent = "";
+  }
+  renderStreak();
+}
+function setLinkMsg(text, ok) {
+  var m = document.getElementById("linkMsg");
+  m.textContent = text;
+  m.className = "msg " + (ok ? "ok" : "err");
+}
+var linkPollTimer = null;
+document.getElementById("linkCreateBtn").addEventListener("click", async function () {
+  try {
+    await ensureSodium();
+    var sk = sodium.randombytes_buf(32);
+    var pk = sodium.crypto_scalarmult_base(sk);
+    var r = await api("/api/link", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ publicKey: b64(pk) })
+    });
+    document.getElementById("linkCode").textContent = r.code;
+    document.getElementById("linkCodeBox").classList.remove("hidden");
+    setLinkMsg("Dile este código a tu pareja; caduca en 10 minutos.", true);
+    var deadline = Date.now() + 10 * 60 * 1000;
+    clearInterval(linkPollTimer);
+    linkPollTimer = setInterval(async function () {
+      if (Date.now() > deadline) {
+        clearInterval(linkPollTimer);
+        setLinkMsg("El código caducó. Crea uno nuevo cuando tu pareja esté lista.");
+        return;
+      }
+      try {
+        var st = await api("/api/link/" + encodeURIComponent(r.code) + "/status", {
+          method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ creatorToken: r.creatorToken })
+        });
+        if (st.linked) {
+          clearInterval(linkPollTimer);
+          storeLinkSecret(deriveLinkSecret(sk, st.partnerPublicKey));
+          document.getElementById("linkCodeBox").classList.add("hidden");
+          setLinkMsg("¡Dispositivos vinculados!", true);
+          refreshLinkUI();
+        }
+      } catch (e) { /* caducado o red: se sigue hasta el plazo */ }
+    }, 3000);
+  } catch (e) { setLinkMsg(e.message); }
+});
+document.getElementById("linkRedeemToggleBtn").addEventListener("click", function () {
+  document.getElementById("linkRedeemBox").classList.toggle("hidden");
+});
+document.getElementById("linkRedeemBtn").addEventListener("click", async function () {
+  var code = document.getElementById("linkCodeInput").value.trim();
+  if (code.length !== 8) { setLinkMsg("El código tiene 8 caracteres."); return; }
+  try {
+    await ensureSodium();
+    var sk = sodium.randombytes_buf(32);
+    var pk = sodium.crypto_scalarmult_base(sk);
+    var r = await api("/api/link/" + encodeURIComponent(code) + "/redeem", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ publicKey: b64(pk) })
+    });
+    storeLinkSecret(deriveLinkSecret(sk, r.partnerPublicKey));
+    setLinkMsg("¡Dispositivos vinculados!", true);
+    refreshLinkUI();
+  } catch (e) { setLinkMsg(e.message); }
+});
+document.getElementById("unlinkBtn").addEventListener("click", function () {
+  ["cq-link-secret", "cq-link-device-key", "cq-link-device-id"].forEach(function (k) {
+    try { localStorage.removeItem(k); } catch (e) {}
+  });
+  setLinkMsg("Este teléfono quedó desvinculado. El código manual sigue disponible.", true);
+  refreshLinkUI();
+});
+document.getElementById("playBtn").addEventListener("click", async function () {
+  var name = document.getElementById("nameInput").value.trim()
+    || localStorage.getItem("cq-name") || "";
+  if (!name) { setLinkMsg("Escribe tu nombre primero."); return; }
+  if (doneTodayLocal()) { refreshLinkUI(); return; }
+  try {
+    await ensureSodium();
+    var secret = loadLinkSecret();
+    if (!secret) { setLinkMsg("No se pudo leer el vínculo. Vuelve a vincular los dispositivos."); return; }
+    var daily = dailyRoomData(secret);
+    secret = null; // descifrado solo al usarlo
+    var r = await api("/api/rooms/auto", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ code: daily.code, salt: daily.salt, playerId: daily.playerId })
+    });
+    state.code = r.code; state.playerId = r.playerId; state.myName = name;
+    await ensureRoomKey(r.code, r.salt);
+    var nameCipher = r.nameCipher || await sendNameCipher(r.code, r.playerId, name);
+    saveRoomLocal({ code: r.code, playerId: r.playerId, name: name, nameCipher: nameCipher,
+                    salt: r.salt, date: r.date, themeIndex: r.themeIndex });
+    await enterRoom(Object.assign({}, r, { nameCipher: nameCipher }));
+  } catch (e) { setLinkMsg(e.message); refreshLinkUI(); }
+});
+refreshLinkUI();
