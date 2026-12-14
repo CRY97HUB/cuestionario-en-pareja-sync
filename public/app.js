@@ -134,11 +134,53 @@ function tickCountdown() {
 tickCountdown();
 setInterval(tickCountdown, 1000);
 
+/* ---------- Pestañas: Inicio · Guía · Jugar · Configuración ---------- */
+var currentTab = "inicio";
+var tabsLocked = false;
+function activateTab(name) {
+  currentTab = name;
+  ["inicio", "guia", "jugar", "config"].forEach(function (t) {
+    document.getElementById("tab-" + t).classList.toggle("hidden", t !== name);
+    var btn = document.getElementById("tabBtn-" + t);
+    btn.classList.toggle("active", t === name);
+    btn.setAttribute("aria-selected", t === name ? "true" : "false");
+  });
+  window.scrollTo({ top: 0, behavior: "smooth" });
+}
+function setTabsLocked(locked) {
+  tabsLocked = locked;
+  ["inicio", "guia", "config"].forEach(function (t) {
+    document.getElementById("tabBtn-" + t).disabled = locked;
+  });
+}
+["inicio", "guia", "jugar", "config"].forEach(function (t) {
+  document.getElementById("tabBtn-" + t).addEventListener("click", function () {
+    if (tabsLocked && t !== "jugar") return;
+    activateTab(t);
+  });
+});
+function goToName(msgSetter) {
+  msgSetter("Escribe tu nombre primero, en Configuración.");
+  activateTab("config");
+  document.getElementById("nameInput").focus();
+}
+
 function show(id) {
   ["roomScreen", "shareScreen", "quizScreen", "waitScreen", "resultsSection"].forEach(function (s) {
     document.getElementById(s).classList.toggle("hidden", s !== id);
   });
-  if (id) document.getElementById(id).scrollIntoView({ behavior: "smooth", block: "start" });
+  if (id === "roomScreen") {
+    // Fuera de partida: pestañas libres y de vuelta a Inicio.
+    setTabsLocked(false);
+    activateTab("inicio");
+  } else if (id) {
+    // En partida (compartir, responder, esperar, comparativa):
+    // pestaña Jugar y resto bloqueado; de la comparativa solo
+    // se sale con Terminar, como siempre.
+    activateTab("jugar");
+    setTabsLocked(true);
+    document.getElementById(id).scrollIntoView({ behavior: "smooth", block: "start" });
+  }
 }
 
 async function api(path, opts) {
@@ -493,7 +535,7 @@ var createInFlight = false;
 document.getElementById("createBtn").addEventListener("click", async function () {
   if (createInFlight) return;
   var name = document.getElementById("nameInput").value.trim();
-  if (!name) { setRoomMsg("Escribe tu nombre primero."); return; }
+  if (!name) { goToName(setRoomMsg); return; }
   setRoomMsg("");
   createInFlight = true;
   try {
@@ -524,7 +566,7 @@ document.getElementById("joinBtn").addEventListener("click", async function () {
   var name = document.getElementById("nameInput").value.trim();
   // El código es sensible a mayúsculas y minúsculas: no se toca.
   var code = document.getElementById("codeInput").value.trim();
-  if (!name) { setRoomMsg("Escribe tu nombre primero."); return; }
+  if (!name) { goToName(setRoomMsg); return; }
   if (!code) { setRoomMsg("Escribe el código de la sala."); return; }
   if (code.length !== 8) { setRoomMsg("El código tiene 8 caracteres."); return; }
   setRoomMsg("");
@@ -1431,11 +1473,17 @@ function doneTodayLocal() {
 }
 function refreshLinkUI() {
   var linked = !!localStorage.getItem("cq-link-secret");
-  // Sin vincular, «Vincular dispositivos» es lo primero de Inicio.
+  // Sin vincular, «Vincular dispositivos» es lo primero de
+  // Inicio, por encima del encabezado; vinculado, vuelve tras él.
   var linkPanel = document.getElementById("linkPanel");
-  var roomScreen = document.getElementById("roomScreen");
-  if (!linked && linkPanel && roomScreen && roomScreen.firstChild !== linkPanel) {
-    roomScreen.insertBefore(linkPanel, roomScreen.firstChild);
+  var tabInicio = document.getElementById("tab-inicio");
+  if (linkPanel && tabInicio) {
+    if (!linked && tabInicio.firstChild !== linkPanel) {
+      tabInicio.insertBefore(linkPanel, tabInicio.firstChild);
+    } else if (linked && tabInicio.firstChild === linkPanel) {
+      var head = tabInicio.querySelector(".day-head");
+      tabInicio.insertBefore(linkPanel, head ? head.nextSibling : null);
+    }
   }
   var playBtn = document.getElementById("playBtn");
   var playNote = document.getElementById("playNote");
@@ -1445,7 +1493,7 @@ function refreshLinkUI() {
     : "Vincula este teléfono con el de tu pareja una sola vez y la sala de cada día se abrirá sola, sin teclear códigos.";
   if (!linked) {
     playBtn.disabled = true;
-    playNote.textContent = "Vincula los dispositivos para jugar sin código, o usa el código manual de arriba.";
+    playNote.textContent = "Vincula los dispositivos para jugar sin código, o usa el código manual en la pestaña Jugar.";
   } else if (doneTodayLocal()) {
     playBtn.disabled = true;
     playNote.textContent = "Ya completaron el cuestionario de hoy. El próximo tema llega a medianoche.";
@@ -1526,7 +1574,7 @@ document.getElementById("unlinkBtn").addEventListener("click", function () {
 document.getElementById("playBtn").addEventListener("click", async function () {
   var name = document.getElementById("nameInput").value.trim()
     || localStorage.getItem("cq-name") || "";
-  if (!name) { setLinkMsg("Escribe tu nombre primero."); return; }
+  if (!name) { goToName(setLinkMsg); return; }
   if (doneTodayLocal()) { refreshLinkUI(); return; }
   try {
     await ensureSodium();
@@ -1547,3 +1595,35 @@ document.getElementById("playBtn").addEventListener("click", async function () {
   } catch (e) { setLinkMsg(e.message); refreshLinkUI(); }
 });
 refreshLinkUI();
+
+/* ---------- Configuración ---------- */
+// Nombre: se precarga el guardado y se guarda al escribirlo.
+(function () {
+  var nameInput = document.getElementById("nameInput");
+  var saved = "";
+  try { saved = localStorage.getItem("cq-name") || ""; } catch (e) {}
+  if (saved && !nameInput.value) nameInput.value = saved;
+  nameInput.addEventListener("input", function () {
+    try { localStorage.setItem("cq-name", nameInput.value.trim()); } catch (e) {}
+  });
+})();
+document.getElementById("updateBtn").addEventListener("click", function () {
+  var msg = document.getElementById("updateMsg");
+  var bridge = window.EnPareja;
+  var fn = bridge && (bridge.checkUpdates || bridge.checkForUpdates || bridge.buscarActualizaciones);
+  if (fn) { fn.call(bridge); msg.textContent = "Buscando actualizaciones…"; msg.className = "msg ok"; }
+  else {
+    msg.textContent = "En la app, usa «Buscar actualizaciones» de la barra inferior; en el navegador no hay actualizaciones que buscar.";
+    msg.className = "msg";
+  }
+});
+document.getElementById("infoConfigBtn").addEventListener("click", function () {
+  if (window.EnPareja && window.EnPareja.showInfo) { window.EnPareja.showInfo(); return; }
+  var msg = document.getElementById("infoMsg");
+  msg.textContent = "Novedades de esta debug: vincular dispositivos, sala automática del día, "
+    + "Jugar inhabilitado tras completar, desvincular e interfaz por pestañas "
+    + "(Inicio, Guía, Jugar, Configuración). Seguridad: respuestas y nombres cifrados de "
+    + "extremo a extremo con ChaCha20-Poly1305; código de sala de 8 caracteres; sin cuentas.";
+  msg.className = "msg ok";
+});
+if (!tabsLocked) activateTab("inicio");
