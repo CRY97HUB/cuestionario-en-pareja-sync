@@ -1319,12 +1319,15 @@
         drawScoreImage(c.getContext("2d"), cmp);
         c.toBlob(cb, "image/png");
       }
+      var scoreLogo = new Image();
+      scoreLogo.src = "icon-512.png";
       function drawScoreImage(x, cmp) {
         x.fillStyle = "#120e1f"; x.fillRect(0, 0, 1080, 1350);
         x.textAlign = "center";
-        x.font = "120px 'Baloo 2', sans-serif";
-        x.fillStyle = "#f0568f"; x.fillText("♥", 480, 230);
-        x.fillStyle = "#bcabf5"; x.fillText("♥", 600, 230);
+        // Logo propio de la app, fundido con el fondo.
+        if (scoreLogo.complete && scoreLogo.naturalWidth) {
+          x.drawImage(scoreLogo, 390, 40, 300, 300);
+        }
         x.fillStyle = "#f3effc";
         x.font = "800 64px 'Baloo 2', sans-serif";
         x.fillText("Cuestionario en pareja", 540, 360);
