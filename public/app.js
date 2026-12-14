@@ -78,6 +78,10 @@
         if (wrap) wrap.insertBefore(banner, wrap.firstChild);
       }
       applySeason();
+      var infoBtn = document.getElementById("infoBtn");
+      if (infoBtn) infoBtn.addEventListener("click", function () {
+        if (window.EnPareja && window.EnPareja.showInfo) window.EnPareja.showInfo();
+      });
       if (currentSeason() === "navidad") startSnow();
 var DEPENDS = 16;
 var state = {
