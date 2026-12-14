@@ -19,6 +19,12 @@ import android.webkit.WebResourceRequest;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
+import android.webkit.JavascriptInterface;
+import android.content.ContentValues;
+import android.provider.MediaStore;
+import android.util.Base64;
+import android.widget.Toast;
+import java.io.OutputStream;
 
 /**
  * App envoltorio del cuestionario en pareja: abre el servicio
@@ -57,6 +63,7 @@ public class MainActivity extends Activity {
         settings.setSupportZoom(false);
         settings.setMediaPlaybackRequiresUserGesture(false);
 
+        webView.addJavascriptInterface(new ImageBridge(), "EnPareja");
         webView.setWebChromeClient(new WebChromeClient() {
             @Override
             public void onProgressChanged(WebView view, int newProgress) {
@@ -181,6 +188,67 @@ public class MainActivity extends Activity {
     protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
         handleInstallIntent(intent);
+    }
+
+    /** Puente para la imagen de resultados: el WebView no sabe
+     *  compartir ni descargar archivos, así que la página pasa la
+     *  imagen en base64 y la app la guarda o la comparte. */
+    public class ImageBridge {
+        @JavascriptInterface
+        public void saveImage(String dataUrl) {
+            Uri uri = saveToGallery(dataUrl);
+            toast(uri != null ? "Imagen guardada en la galería."
+                    : "No se pudo guardar la imagen.");
+        }
+
+        @JavascriptInterface
+        public void shareImage(String dataUrl) {
+            final Uri uri = saveToGallery(dataUrl);
+            if (uri == null) {
+                toast("No se pudo preparar la imagen.");
+                return;
+            }
+            runOnUiThread(new Runnable() {
+                @Override public void run() {
+                    Intent share = new Intent(Intent.ACTION_SEND);
+                    share.setType("image/png");
+                    share.putExtra(Intent.EXTRA_STREAM, uri);
+                    share.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                    startActivity(Intent.createChooser(share, "Compartir resultados"));
+                }
+            });
+        }
+
+        private Uri saveToGallery(String dataUrl) {
+            try {
+                String base64 = dataUrl.substring(dataUrl.indexOf(',') + 1);
+                byte[] png = Base64.decode(base64, Base64.DEFAULT);
+                ContentValues values = new ContentValues();
+                values.put(MediaStore.Images.Media.DISPLAY_NAME,
+                        "resultados-en-pareja-" + System.currentTimeMillis() + ".png");
+                values.put(MediaStore.Images.Media.MIME_TYPE, "image/png");
+                if (android.os.Build.VERSION.SDK_INT >= 29) {
+                    values.put(MediaStore.Images.Media.RELATIVE_PATH, "Pictures/En pareja");
+                }
+                Uri uri = getContentResolver().insert(
+                        MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values);
+                if (uri == null) return null;
+                try (OutputStream out = getContentResolver().openOutputStream(uri)) {
+                    out.write(png);
+                }
+                return uri;
+            } catch (Exception e) {
+                return null;
+            }
+        }
+
+        private void toast(final String text) {
+            runOnUiThread(new Runnable() {
+                @Override public void run() {
+                    Toast.makeText(MainActivity.this, text, Toast.LENGTH_LONG).show();
+                }
+            });
+        }
     }
 
     /** El servicio se queda dentro; WhatsApp y demás enlaces salen a su app. */
