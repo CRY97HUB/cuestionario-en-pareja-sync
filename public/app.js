@@ -598,6 +598,16 @@ async function resumeSession() {
     clearRoomLocal();
     return false;
   }
+  // Si el historial ya tiene el resultado de hoy, la partida se
+  // completó: no se retoma la sala aunque siga en el servidor.
+  try {
+    var hist = JSON.parse(localStorage.getItem("cq-history") || "[]");
+    if (hist.some(function (h) { return h.date === cubaTodayStrLocal(); })) {
+      try { localStorage.setItem("cq-done-date", cubaTodayStrLocal()); } catch (e) {}
+      clearRoomLocal();
+      return false;
+    }
+  } catch (e) {}
   // Lo guardado en caché solo dura hasta el cambio de día:
   // una sala de un día anterior no se retoma al abrir, ni
   // aunque hubiera quedado pendiente. Las salas solo se
