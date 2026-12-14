@@ -144,9 +144,35 @@ public final class Updater {
         }
     }
 
+    /** Al volver de Ajustes tras dar el permiso, si quedó una
+     *  actualización descargada pendiente, se lanza el instalador. */
+    public static void resumePendingInstall(final Activity activity) {
+        final File pending = new File(activity.getCacheDir(), "pending-update.apk");
+        if (!pending.exists()) return;
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O
+                && !activity.getPackageManager().canRequestPackageInstalls()) return;
+        new Thread(new Runnable() {
+            @Override public void run() {
+                try {
+                    byte[] apk = readFile(pending);
+                    pending.delete();
+                    install(activity, apk);
+                } catch (Exception e) {
+                    toast(activity, "No se pudo lanzar el instalador. Toca Buscar actualizaciones de nuevo.");
+                }
+            }
+        }).start();
+    }
+
     private static void install(Activity activity, byte[] apk) throws Exception {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O
                 && !activity.getPackageManager().canRequestPackageInstalls()) {
+            // Guardar el APK ya descargado: al volver con el permiso
+            // dado, onResume lo instala sin descargar otra vez.
+            try (OutputStream out = new java.io.FileOutputStream(
+                    new File(activity.getCacheDir(), "pending-update.apk"))) {
+                out.write(apk);
+            }
             activity.runOnUiThread(new Runnable() {
                 @Override public void run() {
                     new AlertDialog.Builder(activity)

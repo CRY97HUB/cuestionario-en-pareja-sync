@@ -119,6 +119,24 @@ public class MainActivity extends Activity {
         }
 
         Updater.checkOnLaunch(this);
+        handleInstallIntent(getIntent());
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        Updater.resumePendingInstall(this);
+    }
+
+    private void handleInstallIntent(Intent intent) {
+        if (intent != null && "com.cry973r.enpareja.INSTALL_RESULT".equals(intent.getAction())) {
+            int status = intent.getIntExtra(
+                    android.content.pm.PackageInstaller.EXTRA_STATUS, -1);
+            if (status == android.content.pm.PackageInstaller.STATUS_PENDING_USER_ACTION) {
+                Intent confirm = intent.getParcelableExtra(Intent.EXTRA_INTENT);
+                if (confirm != null) startActivity(confirm);
+            }
+        }
     }
 
     /** Pantalla de carga propia: tapa la página negra de Render
@@ -161,14 +179,7 @@ public class MainActivity extends Activity {
     @Override
     protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
-        if (intent != null && "com.cry973r.enpareja.INSTALL_RESULT".equals(intent.getAction())) {
-            int status = intent.getIntExtra(
-                    android.content.pm.PackageInstaller.EXTRA_STATUS, -1);
-            if (status == android.content.pm.PackageInstaller.STATUS_PENDING_USER_ACTION) {
-                Intent confirm = intent.getParcelableExtra(Intent.EXTRA_INTENT);
-                if (confirm != null) startActivity(confirm);
-            }
-        }
+        handleInstallIntent(intent);
     }
 
     /** El servicio se queda dentro; WhatsApp y demás enlaces salen a su app. */
