@@ -26,6 +26,7 @@ class FakeDate extends RealDate {
 }
 global.Date = FakeDate;
 process.env.PORT = "3101";
+process.env.STATS_TOKEN = "token-de-prueba"; // solo para el test, no es un secreto real
 require("../server.js");
 
 const BASE = "http://localhost:3101";
@@ -58,17 +59,26 @@ const post = (pathname, body) => api(pathname, {
   headers: { "Content-Type": "application/json" },
   body: JSON.stringify(body),
 });
+const getStats = () => api("/api/stats", { headers: { "x-stats-token": "token-de-prueba" } });
 
 // Contadores que el test lleva para contrastar con /api/stats.
 let creates = 0, joins = 0, sends = 0, completions = 0, alive = 0;
+async function sendName(code, playerId, salt, name) {
+  const key = deriveKey(code, salt);
+  const nameCipher = encryptText(key, name);
+  await post("/api/rooms/" + encodeURIComponent(code) + "/name", { playerId, nameCipher });
+  return nameCipher;
+}
 async function createRoom(name) {
-  const r = await post("/api/rooms", { name });
+  const r = await post("/api/rooms", {});
   creates++; alive++;
+  r.nameCipher = await sendName(r.code, r.playerId, r.salt, name);
   return r;
 }
 async function joinRoom(code, name) {
-  const r = await post("/api/rooms/" + encodeURIComponent(code) + "/join", { name });
+  const r = await post("/api/rooms/" + encodeURIComponent(code) + "/join", {});
   joins++;
+  r.nameCipher = await sendName(r.code, r.playerId, r.salt, name);
   return r;
 }
 async function sendAnswers(code, playerId, themeIndex, packed) {
@@ -85,30 +95,31 @@ async function sendAnswers(code, playerId, themeIndex, packed) {
 function deriveKey(code, saltB64) {
   return crypto.pbkdf2Sync(code, Buffer.from(saltB64, "base64"), 600000, 32, "sha256");
 }
-function encrypt(key, answers) {
+function encryptText(key, text) {
   const nonce = crypto.randomBytes(12);
   const cipher = crypto.createCipheriv("chacha20-poly1305", key, nonce, { authTagLength: 16 });
-  const ct = Buffer.concat([cipher.update(Buffer.from(JSON.stringify(answers), "utf8")), cipher.final()]);
+  const ct = Buffer.concat([cipher.update(Buffer.from(text, "utf8")), cipher.final()]);
   return Buffer.concat([nonce, ct, cipher.getAuthTag()]).toString("base64");
 }
-function decrypt(key, packedB64) {
+function decryptText(key, packedB64) {
   const buf = Buffer.from(packedB64, "base64");
   const nonce = buf.subarray(0, 12);
   const tag = buf.subarray(buf.length - 16);
   const ct = buf.subarray(12, buf.length - 16);
   const d = crypto.createDecipheriv("chacha20-poly1305", key, nonce, { authTagLength: 16 });
   d.setAuthTag(tag);
-  return JSON.parse(Buffer.concat([d.update(ct), d.final()]).toString("utf8"));
+  return Buffer.concat([d.update(ct), d.final()]).toString("utf8");
 }
+function encrypt(key, answers) { return encryptText(key, JSON.stringify(answers)); }
+function decrypt(key, packedB64) { return JSON.parse(decryptText(key, packedB64)); }
 
 // Funciones de comparativa extraídas del index.html que se despliega.
 function loadLocalCompare() {
-  const html = fs.readFileSync(path.join(__dirname, "..", "public", "index.html"), "utf8");
-  const script = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((m) => m[1]).pop();
+  const script = fs.readFileSync(path.join(__dirname, "..", "public", "app.js"), "utf8");
   const fnSrc = ["compareValuesLocal", "labelsForLocal", "buildComparisonLocal"].map((fn) => {
     const i = script.indexOf("function " + fn);
-    const j = script.indexOf("\n      }", i);
-    return script.slice(i, j + "\n      }".length);
+    const j = script.indexOf("\n}", i);
+    return script.slice(i, j + "\n}".length);
   }).join("\n");
   const state = { questions: null };
   const fns = new Function("DEPENDS", "state",
@@ -129,6 +140,8 @@ async function playRoom(room, join, ansA, ansB, fns, state) {
   const st2 = await sendAnswers(room.code, join.playerId, qB.themeIndex, encrypt(key, ansB));
   if (st2.bothDone) completions++; // la sala se completa aquí, una sola vez
   const cmp = await api("/api/rooms/" + encodeURIComponent(room.code) + "/compare", { headers: { "x-player-id": room.playerId } });
+  cmp.me = decryptText(key, cmp.meNameCipher);
+  cmp.partner = decryptText(key, cmp.partnerNameCipher);
   const decA = decrypt(key, cmp.myCipher);
   const decB = decrypt(key, cmp.partnerCipher);
   return {
@@ -150,8 +163,26 @@ async function playRoom(room, join, ansA, ansB, fns, state) {
   check("la CSP permite compilar el WASM de libsodium", (home.headers.get("content-security-policy") || "").includes("'wasm-unsafe-eval'"));
   check("la página envía X-Content-Type-Options: nosniff", home.headers.get("x-content-type-options") === "nosniff");
   check("la página envía X-Frame-Options: DENY", home.headers.get("x-frame-options") === "DENY");
+  const csp = home.headers.get("content-security-policy") || "";
+  check("la CSP ya no admite 'unsafe-inline'", !csp.includes("'unsafe-inline'"), csp);
+  check("la CSP limita guiones y estilos al propio origen",
+    csp.includes("script-src 'self' 'wasm-unsafe-eval'") && csp.includes("style-src 'self'"), csp);
   const statsH = await raw("/api/stats");
+  check("/api/stats sin token: 401", statsH.status === 401, "HTTP " + statsH.status);
   check("/api/stats también lleva las cabeceras", (statsH.headers.get("content-security-policy") || "").includes("default-src 'self'"));
+  const statsWrong = await raw("/api/stats", { headers: { "x-stats-token": "incorrecto" } });
+  check("/api/stats con token incorrecto: 401", statsWrong.status === 401, "HTTP " + statsWrong.status);
+  const statsOk = await raw("/api/stats", { headers: { "x-stats-token": "token-de-prueba" } });
+  check("/api/stats con token: 200", statsOk.status === 200 && typeof statsOk.data.roomsCreated === "number", "HTTP " + statsOk.status);
+  const indexHtml = fs.readFileSync(path.join(__dirname, "..", "public", "index.html"), "utf8");
+  check("index.html sin script ni estilo en línea ni onclick",
+    !/<script>(?![^<]*src)/.test(indexHtml.replace(/<script src=[^>]*>/g, "")) &&
+    !indexHtml.includes("<style") && !/\son\w+=/.test(indexHtml) && !indexHtml.includes('style="'));
+  check("index.html enlaza app.css y app.js",
+    indexHtml.includes('href="app.css"') && indexHtml.includes('src="app.js"'));
+  const appCss = await raw("/app.css");
+  const appJs = await raw("/app.js");
+  check("app.css y app.js se sirven", appCss.status === 200 && appJs.status === 200);
   const manifest = await api("/manifest.json");
   check("manifiesto de la app instalable", manifest.name === "Cuestionario en pareja" && manifest.display === "standalone" && manifest.icons.length >= 2);
   const sw = await raw("/sw.js");
@@ -159,9 +190,9 @@ async function playRoom(room, join, ansA, ansB, fns, state) {
 
   console.log("== Límite de 3 intentos fallidos ==");
   const wrong = "ZZZZZZZZ";
-  const f1 = await raw("/api/rooms/" + wrong + "/join", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name: "Eve" }) });
-  const f2 = await raw("/api/rooms/" + wrong + "/join", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name: "Eve" }) });
-  const f3 = await raw("/api/rooms/" + wrong + "/join", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name: "Eve" }) });
+  const f1 = await raw("/api/rooms/" + wrong + "/join", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({}) });
+  const f2 = await raw("/api/rooms/" + wrong + "/join", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({}) });
+  const f3 = await raw("/api/rooms/" + wrong + "/join", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({}) });
   check("intento 1 con código inexistente: 404", f1.status === 404, "HTTP " + f1.status);
   check("intento 2: 404", f2.status === 404, "HTTP " + f2.status);
   check("intento 3: 429 (bloqueo de 15 minutos)", f3.status === 429, "HTTP " + f3.status);
@@ -206,8 +237,16 @@ async function playRoom(room, join, ansA, ansB, fns, state) {
   const ansB = [1, 1, 3, 3, 5, 5, 7, 7, 9, 9];
   const played = await playRoom(room, join, ansA, ansB, fns, state);
   check("sala completa tras los dos envíos", played.bothDone === true);
-  check("el estado de la sala no expone respuestas",
-    JSON.stringify(await api("/api/rooms/" + encodeURIComponent(room.code))).indexOf("1,2,3") === -1);
+  const roomStateJson = JSON.stringify(await api("/api/rooms/" + encodeURIComponent(room.code)));
+  check("el estado de la sala no expone respuestas", roomStateJson.indexOf("1,2,3") === -1);
+  check("el servidor nunca recibe los nombres en claro",
+    JSON.parse(roomStateJson).players.every((pl) => !("name" in pl) && typeof pl.nameCipher === "string") &&
+    !("me" in played.cmp && played.cmp.meNameCipher === undefined) &&
+    typeof played.cmp.meNameCipher === "string" && typeof played.cmp.partnerNameCipher === "string");
+  check("el estado devuelve nameCipher de cada jugador",
+    typeof JSON.parse(roomStateJson).players[0].nameCipher === "string" &&
+    decryptText(keyA, JSON.parse(roomStateJson).players[0].nameCipher) === "Alex" &&
+    decryptText(keyA, JSON.parse(roomStateJson).players[1].nameCipher) === "Sam");
   check("compare devuelve textos cifrados, no el resultado",
     typeof played.cmp.myCipher === "string" && typeof played.cmp.partnerCipher === "string" && !("results" in played.cmp));
   check("cada teléfono descifra las dos respuestas con su clave",
@@ -244,11 +283,21 @@ async function playRoom(room, join, ansA, ansB, fns, state) {
       { playerId: room.playerId, themeIndex: 999, answers: encrypt(keyA, ansA) });
     check("themeIndex incorrecto rechazado (400)", false);
   } catch (e) { check("themeIndex incorrecto rechazado (400)", e.status === 400, "HTTP " + e.status); }
-  try { await post("/api/rooms/ABCD/join", { name: "Eve" }); check("código de 4 caracteres rechazado (400)", false); }
+  const plainName = await raw("/api/rooms/" + encodeURIComponent(room.code) + "/name", {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ playerId: room.playerId, nameCipher: "Alex" }),
+  });
+  check("nombre en claro rechazado (400)", plainName.status === 400, "HTTP " + plainName.status);
+  const foreignName = await raw("/api/rooms/" + encodeURIComponent(room.code) + "/name", {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ playerId: "player-zzzz-9999", nameCipher: encryptText(keyA, "Eve") }),
+  });
+  check("nombre de quien no está en la sala: 403", foreignName.status === 403, "HTTP " + foreignName.status);
+  try { await post("/api/rooms/ABCD/join", {}); check("código de 4 caracteres rechazado (400)", false); }
   catch (e) { check("código de 4 caracteres rechazado (400)", e.status === 400, "HTTP " + e.status); }
   const lower = room.code.toLowerCase();
   if (lower !== room.code) {
-    try { await post("/api/rooms/" + encodeURIComponent(lower) + "/join", { name: "Eve" }); check("código en minúsculas no entra (404/400)", false); }
+    try { await post("/api/rooms/" + encodeURIComponent(lower) + "/join", {}); check("código en minúsculas no entra (404/400)", false); }
     catch (e) { check("código en minúsculas no entra (404/400)", e.status === 404 || e.status === 400, "HTTP " + e.status); }
   }
 
@@ -256,19 +305,42 @@ async function playRoom(room, join, ansA, ansB, fns, state) {
   const cmpAgain = await api("/api/rooms/" + encodeURIComponent(room.code) + "/compare?playerId=" + encodeURIComponent(room.playerId));
   check("la comparativa sigue disponible después de completar", typeof cmpAgain.myCipher === "string");
   // Reenvío: no duplica el contador de completadas.
-  const before = await api("/api/stats");
+  const before = await getStats();
   await sendAnswers(room.code, room.playerId, played.qA.themeIndex, encrypt(keyA, ansA));
-  const after = await api("/api/stats");
+  const after = await getStats();
   check("reenviar no duplica las salas completadas",
     after.roomsCompleted === before.roomsCompleted && after.answersSubmitted === before.answersSubmitted + 1,
     JSON.stringify({ antes: before.roomsCompleted, despues: after.roomsCompleted }));
-  await post("/api/rooms/" + encodeURIComponent(room.code) + "/leave", { playerId: room.playerId });
-  const mid = await api("/api/rooms/" + encodeURIComponent(room.code));
-  check("al salir uno, la sala sigue con el otro", mid.players.length === 1 && mid.players[0].name === "Sam");
-  await post("/api/rooms/" + encodeURIComponent(room.code) + "/leave", { playerId: join.playerId });
+  const fin1 = await post("/api/rooms/" + encodeURIComponent(room.code) + "/finish", { playerId: room.playerId });
+  check("al terminar uno, la sala sigue abierta para el otro", fin1.closed === false);
+  const cmpPartner = await api("/api/rooms/" + encodeURIComponent(room.code) + "/compare", { headers: { "x-player-id": join.playerId } });
+  check("la pareja aún ve su comparativa tras el Terminar del otro", typeof cmpPartner.myCipher === "string");
+  const sendAfterFinish = await raw("/api/rooms/" + encodeURIComponent(room.code) + "/answers", {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ playerId: room.playerId, themeIndex: played.qA.themeIndex, answers: encrypt(keyA, ansA) }),
+  });
+  check("responder tras Terminar: 409", sendAfterFinish.status === 409, "HTTP " + sendAfterFinish.status);
+  const fin2 = await post("/api/rooms/" + encodeURIComponent(room.code) + "/finish", { playerId: join.playerId });
   alive--;
-  const gone = await raw("/api/rooms/" + encodeURIComponent(room.code));
-  check("al salir los dos, la sala se borra (404)", gone.status === 404, "HTTP " + gone.status);
+  check("al terminar los dos, la sala se cierra", fin2.closed === true);
+  const gone = await raw("/api/rooms/" + encodeURIComponent(room.code) + "/compare", { headers: { "x-player-id": room.playerId } });
+  check("sala cerrada: 404", gone.status === 404, "HTTP " + gone.status);
+  const restoreClosed = await raw("/api/rooms/" + encodeURIComponent(room.code) + "/restore", {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ playerId: room.playerId, nameCipher: room.nameCipher, salt: room.salt, date: "20261211", themeIndex: 0, answers: encrypt(keyA, ansA) }),
+  });
+  check("restaurar una sala cerrada: 410", restoreClosed.status === 410, "HTTP " + restoreClosed.status);
+  // leave sigue funcionando para páginas ya abiertas (sala sin completar).
+  const leaveRoom = await createRoom("Alex");
+  const leaveJoin = await joinRoom(leaveRoom.code, "Sam");
+  await post("/api/rooms/" + encodeURIComponent(leaveRoom.code) + "/leave", { playerId: leaveRoom.playerId });
+  const mid = await api("/api/rooms/" + encodeURIComponent(leaveRoom.code));
+  check("al salir uno (leave), la sala sigue con el otro",
+    mid.players.length === 1 && decryptText(deriveKey(leaveRoom.code, leaveRoom.salt), mid.players[0].nameCipher) === "Sam");
+  await post("/api/rooms/" + encodeURIComponent(leaveRoom.code) + "/leave", { playerId: leaveJoin.playerId });
+  alive--;
+  const gone2 = await raw("/api/rooms/" + encodeURIComponent(leaveRoom.code));
+  check("al salir los dos (leave), la sala se borra (404)", gone2.status === 404, "HTTP " + gone2.status);
 
   console.log("== Cruce de medianoche: la sala guarda su tema ==");
   setTime("2027-01-01T03:59:00Z"); // 31 dic 2026, 23:59 -04
@@ -322,47 +394,65 @@ async function playRoom(room, join, ansA, ansB, fns, state) {
   const savedSalt = crypto.randomBytes(16).toString("base64");
   const savedKey = deriveKey(savedCode, savedSalt);
   const restore = (body) => post("/api/rooms/" + encodeURIComponent(savedCode) + "/restore", body);
-  const rA = await restore({ playerId: "player-aaaa-1111", name: "Alex", salt: savedSalt, date: "20270101", themeIndex: 0, answers: encrypt(savedKey, ansA) });
+  const rA = await restore({ playerId: "player-aaaa-1111", nameCipher: encryptText(savedKey, "Alex"), salt: savedSalt, date: "20270101", themeIndex: 0, answers: encrypt(savedKey, ansA) });
   creates++; alive++; sends++;
   check("recuperar recrea la sala con el mismo código", rA.code === savedCode && rA.restored === true && rA.done === true && rA.bothDone === false);
-  const rB = await restore({ playerId: "player-bbbb-2222", name: "Sam", salt: savedSalt, date: "20270101", themeIndex: 0, answers: encrypt(savedKey, ansB) });
+  const rB = await restore({ playerId: "player-bbbb-2222", nameCipher: encryptText(savedKey, "Sam"), salt: savedSalt, date: "20270101", themeIndex: 0, answers: encrypt(savedKey, ansB) });
   joins++; sends++; completions++;
   check("la pareja se reincorpora y la sala se completa", rB.bothDone === true && rB.restored === false);
   const cmpR = await api("/api/rooms/" + encodeURIComponent(savedCode) + "/compare?playerId=player-aaaa-1111");
   check("la comparativa de la sala recuperada descifra bien",
     JSON.stringify(decrypt(savedKey, cmpR.myCipher)) === JSON.stringify(ansA) &&
     JSON.stringify(decrypt(savedKey, cmpR.partnerCipher)) === JSON.stringify(ansB));
-  const statsBeforeR = await api("/api/stats");
-  await restore({ playerId: "player-aaaa-1111", name: "Alex", salt: savedSalt, date: "20270101", themeIndex: 0, answers: encrypt(savedKey, ansA) });
+  const statsBeforeR = await getStats();
+  await restore({ playerId: "player-aaaa-1111", nameCipher: encryptText(savedKey, "Alex"), salt: savedSalt, date: "20270101", themeIndex: 0, answers: encrypt(savedKey, ansA) });
   sends++;
-  const statsAfterR = await api("/api/stats");
+  const statsAfterR = await getStats();
   check("re-recuperar no duplica las salas completadas",
     statsAfterR.roomsCompleted === statsBeforeR.roomsCompleted && statsAfterR.answersSubmitted === statsBeforeR.answersSubmitted + 1);
   const restoreRaw = (code, body) => raw("/api/rooms/" + encodeURIComponent(code) + "/restore", {
     method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
   });
-  const wrongSalt = await restoreRaw(savedCode, { playerId: "player-cccc-3333", name: "Eve", salt: crypto.randomBytes(16).toString("base64"), date: "20270101", themeIndex: 0 });
+  const wrongSalt = await restoreRaw(savedCode, { playerId: "player-cccc-3333", nameCipher: encryptText(savedKey, "Eve"), salt: crypto.randomBytes(16).toString("base64"), date: "20270101", themeIndex: 0 });
   check("recuperar con otra sal: 409", wrongSalt.status === 409, "HTTP " + wrongSalt.status);
-  const third = await restoreRaw(savedCode, { playerId: "player-cccc-3333", name: "Eve", salt: savedSalt, date: "20270101", themeIndex: 0 });
+  const third = await restoreRaw(savedCode, { playerId: "player-cccc-3333", nameCipher: encryptText(savedKey, "Eve"), salt: savedSalt, date: "20270101", themeIndex: 0 });
   check("un tercero no entra en la sala recuperada: 409", third.status === 409, "HTTP " + third.status);
-  const wrongTheme = await restoreRaw("OtraSala", { playerId: "player-cccc-3333", name: "Eve", salt: savedSalt, date: "20270101", themeIndex: 1 });
+  const wrongTheme = await restoreRaw("OtraSala", { playerId: "player-cccc-3333", nameCipher: encryptText(savedKey, "Eve"), salt: savedSalt, date: "20270101", themeIndex: 1 });
   check("tema que no es el de la fecha: 400", wrongTheme.status === 400, "HTTP " + wrongTheme.status);
-  const future = await restoreRaw("OtraSala", { playerId: "player-cccc-3333", name: "Eve", salt: savedSalt, date: "20270102", themeIndex: 1 });
+  const future = await restoreRaw("OtraSala", { playerId: "player-cccc-3333", nameCipher: encryptText(savedKey, "Eve"), salt: savedSalt, date: "20270102", themeIndex: 1 });
   check("sala del futuro: 400", future.status === 400, "HTTP " + future.status);
-  const old = await restoreRaw("OtraSala", { playerId: "player-cccc-3333", name: "Eve", salt: savedSalt, date: "20261230", themeIndex: 19 });
+  const old = await restoreRaw("OtraSala", { playerId: "player-cccc-3333", nameCipher: encryptText(savedKey, "Eve"), salt: savedSalt, date: "20261230", themeIndex: 19 });
   check("sala de hace dos días: 400", old.status === 400, "HTTP " + old.status);
-  const yesterday = await restoreRaw("AyerSala", { playerId: "player-dddd-4444", name: "Alex", salt: savedSalt, date: "20261231", themeIndex: 20 });
+  const yesterday = await restoreRaw("AyerSala", { playerId: "player-dddd-4444", nameCipher: encryptText(savedKey, "Alex"), salt: savedSalt, date: "20261231", themeIndex: 20 });
   check("sala de ayer ya no se restaura: 400", yesterday.status === 400, "HTTP " + yesterday.status);
-  const rejoin = await post("/api/rooms/" + encodeURIComponent(savedCode) + "/join", { name: "Alex", playerId: "player-aaaa-1111" });
+  const rejoin = await post("/api/rooms/" + encodeURIComponent(savedCode) + "/join", { playerId: "player-aaaa-1111" });
   check("volver a unirse con su playerId devuelve su lugar", rejoin.playerId === "player-aaaa-1111" && rejoin.salt === savedSalt);
   const rejoinBad = await raw("/api/rooms/" + encodeURIComponent(savedCode) + "/join", {
     method: "POST", headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ name: "Eve", playerId: "player-zzzz-9999" }),
+    body: JSON.stringify({ playerId: "player-zzzz-9999" }),
   });
   check("unirse a sala llena con otro playerId: 409", rejoinBad.status === 409, "HTTP " + rejoinBad.status);
 
+  console.log("== Cierre a los 10 minutos de la comparativa ==");
+  // Las salas A y B se completaron a las 16:00Z; a las 16:09 siguen
+  // vivas y a las 16:10 se cierran y no se pueden restaurar.
+  setTime("2027-01-01T16:09:00Z");
+  const stillOpen = await raw("/api/rooms/" + encodeURIComponent(roomA.code));
+  check("a los 9 minutos la sala completada sigue abierta", stillOpen.status === 200, "HTTP " + stillOpen.status);
+  setTime("2027-01-01T16:10:00Z");
+  const closedByTime = await raw("/api/rooms/" + encodeURIComponent(roomA.code));
+  check("a los 10 minutos la sala se cierra (404)", closedByTime.status === 404, "HTTP " + closedByTime.status);
+  const restoreByTime = await raw("/api/rooms/" + encodeURIComponent(roomA.code) + "/restore", {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ playerId: roomA.playerId, nameCipher: roomA.nameCipher, salt: roomA.salt, date: "20270101", themeIndex: 0, answers: encrypt(deriveKey(roomA.code, roomA.salt), ansA) }),
+  });
+  check("restaurar la sala cerrada por tiempo: 410", restoreByTime.status === 410, "HTTP " + restoreByTime.status);
+  const closedB = await raw("/api/rooms/" + encodeURIComponent(roomB.code));
+  check("la otra sala completada también se cerró", closedB.status === 404, "HTTP " + closedB.status);
+  alive -= 2;
+
   console.log("== Contadores de uso ==");
-  const stats = await api("/api/stats");
+  const stats = await getStats();
   check("salas creadas coinciden con el test", stats.roomsCreated === creates, JSON.stringify(stats));
   check("uniones coinciden con el test", stats.roomsJoined === joins, JSON.stringify(stats));
   check("envíos coinciden con el test", stats.answersSubmitted === sends, JSON.stringify(stats));
@@ -374,12 +464,12 @@ async function playRoom(room, join, ansA, ansB, fns, state) {
   let cOk = true;
   let rateRoom = null;
   for (let i = 1; i <= 10; i++) {
-    const r = await raw("/api/rooms", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name: "Bot" + i }) });
+    const r = await raw("/api/rooms", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({}) });
     if (r.status !== 200) { cOk = false; console.log("    sala " + i + ": HTTP " + r.status); }
     if (i === 1) rateRoom = r.data;
   }
   check("crear 10 salas en una hora: aceptadas", cOk);
-  const c11 = await raw("/api/rooms", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name: "Bot11" }) });
+  const c11 = await raw("/api/rooms", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({}) });
   check("crear la sala 11: 429", c11.status === 429, "HTTP " + c11.status);
   const qR = await api("/api/rooms/" + encodeURIComponent(rateRoom.code) + "/questions?playerId=" + encodeURIComponent(rateRoom.playerId));
   const keyR = deriveKey(rateRoom.code, rateRoom.salt);
