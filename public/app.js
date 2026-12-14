@@ -1449,11 +1449,25 @@ document.getElementById("linkCreateBtn").addEventListener("click", async functio
         "Vincula tu teléfono con el mío en En pareja: abre la app, toca «Ingresar código» y escribe " + r.code + " (caduca en 10 minutos).");
     setLinkMsg("Dile este código a tu pareja; caduca en 10 minutos.", true);
     var deadline = Date.now() + 10 * 60 * 1000;
+    var createBtn = document.getElementById("linkCreateBtn");
+    createBtn.disabled = true;
+    var tickBtn = function () {
+      var left = Math.max(0, deadline - Date.now());
+      var mm = String(Math.floor(left / 60000)).padStart(2, "0");
+      var ss = String(Math.floor(left % 60000 / 1000)).padStart(2, "0");
+      createBtn.textContent = "Crear código (" + mm + ":" + ss + ")";
+    };
+    tickBtn();
+    var btnTimer = setInterval(tickBtn, 1000);
     clearInterval(linkPollTimer);
     linkPollTimer = setInterval(async function () {
       if (Date.now() > deadline) {
         clearInterval(linkPollTimer);
-        setLinkMsg("El código caducó. Crea uno nuevo cuando tu pareja esté lista.");
+        clearInterval(btnTimer);
+        createBtn.disabled = false;
+        createBtn.textContent = "Crear código";
+        document.getElementById("linkCodeBox").classList.add("hidden");
+        setLinkMsg("El código caducó. Genera uno nuevo cuando tu pareja esté lista.");
         return;
       }
       try {
@@ -1463,6 +1477,9 @@ document.getElementById("linkCreateBtn").addEventListener("click", async functio
         });
         if (st.linked) {
           clearInterval(linkPollTimer);
+          clearInterval(btnTimer);
+          createBtn.disabled = false;
+          createBtn.textContent = "Crear código";
           storeLinkSecret(deriveLinkSecret(sk, st.partnerPublicKey));
           document.getElementById("linkCodeBox").classList.add("hidden");
           setLinkMsg("¡Dispositivos vinculados!", true);
