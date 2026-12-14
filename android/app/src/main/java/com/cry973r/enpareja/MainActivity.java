@@ -102,9 +102,6 @@ public class MainActivity extends Activity {
                 ViewGroup.LayoutParams.MATCH_PARENT));
         frame.addView(webView);
         frame.addView(buildLoadingView());
-        View infoButton = buildInfoButton();
-        frame.addView(infoButton);
-        infoButton.bringToFront();
         root.addView(frame);
         Button updateBtn = new Button(this);
         updateBtn.setText("En pareja " + Updater.installedVersionName(this)
@@ -177,7 +174,16 @@ public class MainActivity extends Activity {
         info.setLayoutParams(params);
         final Activity self = this;
         info.setOnClickListener(new View.OnClickListener() {
-            @Override public void onClick(View v) {
+            @Override public void onClick(View v) { showInfoDialog(); }
+        });
+        return info;
+    }
+
+    /** Diálogo de información, acorde al estilo de la app. */
+    public void showInfoDialog() {
+        final Activity self = this;
+        runOnUiThread(new Runnable() {
+            @Override public void run() {
                 AppStyle.showDialog(self,
                         "En pareja " + Updater.installedVersionName(self),
                         "Novedades de la 1.3.1:\n"
@@ -194,7 +200,6 @@ public class MainActivity extends Activity {
                         "Cerrar", null, null, null);
             }
         });
-        return info;
     }
 
     /** Pantalla de carga propia: tapa la página negra de Render
@@ -246,6 +251,9 @@ public class MainActivity extends Activity {
      *  compartir ni descargar archivos, así que la página pasa la
      *  imagen en base64 y la app la guarda o la comparte. */
     public class ImageBridge {
+        @JavascriptInterface
+        public void showInfo() { showInfoDialog(); }
+
         /** Imagen nativa sin conexión: la página pasa los datos y
          *  la app dibuja el PNG (mismo resultado visual). */
         @JavascriptInterface
