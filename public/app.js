@@ -183,6 +183,25 @@ function setTabsLocked(locked) {
     activateTab(t);
   });
 });
+// Deslizar a izquierda/derecha cambia de pestaña.
+(function () {
+  var order = ["inicio", "guia", "jugar", "config"];
+  var startX = null, startY = null;
+  document.addEventListener("touchstart", function (e) {
+    var t = e.changedTouches[0];
+    startX = t.clientX; startY = t.clientY;
+  }, { passive: true });
+  document.addEventListener("touchend", function (e) {
+    if (startX === null || tabsLocked) return;
+    var t = e.changedTouches[0];
+    var dx = t.clientX - startX, dy = t.clientY - startY;
+    startX = startY = null;
+    if (Math.abs(dx) < 60 || Math.abs(dx) < Math.abs(dy) * 1.5) return;
+    var i = order.indexOf(currentTab);
+    var next = dx < 0 ? i + 1 : i - 1;
+    if (next >= 0 && next < order.length) activateTab(order[next]);
+  }, { passive: true });
+})();
 function goToName(msgSetter) {
   msgSetter("Escribe tu nombre primero, en Configuración.");
   activateTab("config");
@@ -1580,7 +1599,7 @@ document.getElementById("updateBtn").addEventListener("click", function () {
   var fn = bridge && (bridge.checkUpdates || bridge.checkForUpdates || bridge.buscarActualizaciones);
   if (fn) { fn.call(bridge); msg.textContent = "Buscando actualizaciones…"; msg.className = "msg ok"; }
   else {
-    msg.textContent = "En la app, usa «Buscar actualizaciones» de la barra inferior; en el navegador no hay actualizaciones que buscar.";
+    msg.textContent = "En el navegador no hay actualizaciones que buscar; en la app, este botón las busca.";
     msg.className = "msg";
   }
 });
