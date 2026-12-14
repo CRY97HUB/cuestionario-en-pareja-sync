@@ -1060,7 +1060,20 @@ function scoreImageDataUrl() {
   drawScoreImage(c.getContext("2d"), cmp);
   return c.toDataURL("image/png");
 }
+function scoreDataJson() {
+  var cmp = lastCmp;
+  if (!cmp) return null;
+  return JSON.stringify({
+    themeName: cmp.themeName, score: cmp.score,
+    perfect: cmp.perfect, partial: cmp.partial, none: cmp.none
+  });
+}
 document.getElementById("shareImageBtn").addEventListener("click", function () {
+  if (window.EnPareja && window.EnPareja.shareScoreImage) {
+    var json = scoreDataJson();
+    if (json) window.EnPareja.shareScoreImage(json);
+    return;
+  }
   if (window.EnPareja && window.EnPareja.shareImage) {
     var url = scoreImageDataUrl();
     if (url) window.EnPareja.shareImage(url);
@@ -1077,6 +1090,11 @@ document.getElementById("shareImageBtn").addEventListener("click", function () {
   });
 });
 document.getElementById("saveImageBtn").addEventListener("click", function () {
+  if (window.EnPareja && window.EnPareja.saveScoreImage) {
+    var json = scoreDataJson();
+    if (json) window.EnPareja.saveScoreImage(json);
+    return;
+  }
   if (window.EnPareja && window.EnPareja.saveImage) {
     var url = scoreImageDataUrl();
     if (url) window.EnPareja.saveImage(url);
