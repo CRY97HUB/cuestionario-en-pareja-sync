@@ -1,4 +1,38 @@
 "use strict";
+
+      /* Apariencia temporal de temporada (hora de Cuba, UTC-4):
+         Navidad 14–25 dic 2026, Fin de año 26–31 dic 2026 hasta
+         las 23:59:49, Año Nuevo desde el 31 dic 23:59:50 hasta
+         el 2 ene 2027. Fuera de plazo, apariencia normal. */
+      function currentSeason() {
+        var cuba = new Date(Date.now() - 4 * 3600 * 1000);
+        var t = Date.UTC(cuba.getUTCFullYear(), cuba.getUTCMonth(),
+          cuba.getUTCDate(), cuba.getUTCHours(), cuba.getUTCMinutes(),
+          cuba.getUTCSeconds());
+        var navidad = Date.UTC(2026, 11, 14), fin = Date.UTC(2026, 11, 26);
+        var nuevo = Date.UTC(2026, 11, 31, 23, 59, 50);
+        var vuelta = Date.UTC(2027, 0, 3);
+        if (t >= navidad && t < fin) return "navidad";
+        if (t >= fin && t < nuevo) return "fin";
+        if (t >= nuevo && t < vuelta) return "nuevo";
+        return null;
+      }
+      var SEASON_TEXT = {
+        navidad: "¡Feliz Navidad, en pareja!",
+        fin: "Fin de año, en pareja",
+        nuevo: "¡Feliz Año Nuevo, en pareja!"
+      };
+      function applySeason() {
+        var season = currentSeason();
+        if (!season) return;
+        document.body.setAttribute("data-season", season);
+        var banner = document.createElement("p");
+        banner.className = "season-banner";
+        banner.textContent = SEASON_TEXT[season];
+        var wrap = document.querySelector(".wrap");
+        if (wrap) wrap.insertBefore(banner, wrap.firstChild);
+      }
+      applySeason();
 var DEPENDS = 16;
 var state = {
   code: null, playerId: null, myName: "", date: "", themeName: "", themeIndex: null,
@@ -969,7 +1003,8 @@ function drawScoreImage(x, cmp) {
   x.fillText(cmp.none + " sin coincidencia", 540, 1040);
   x.fillStyle = "#8d81b3";
   x.font = "600 40px 'Nunito', sans-serif";
-  x.fillText("Un cuestionario nuevo cada día", 540, 1220);
+  var season = currentSeason();
+        x.fillText(season ? SEASON_TEXT[season] : "Un cuestionario nuevo cada día", 540, 1220);
 }
 function scoreImageDataUrl() {
   var cmp = lastCmp;

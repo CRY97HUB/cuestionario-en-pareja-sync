@@ -271,3 +271,35 @@ footer { margin-top: 40px; text-align: center; color: var(--faint); font-size: .
 }
 .panel-flush { margin-top: 0; }
 .panel-results { margin-top: 26px; }
+
+/* ---------- Apariencia temporal de temporada (1.3.1) ----------
+   Navidad 14–25 dic 2026 · Fin de año 26–31 dic 2026 ·
+   Año Nuevo 31 dic 23:59:50 – 2 ene 2027 (hora de Cuba).
+   La página pone data-season en <body>; fuera de plazo, normal. */
+body[data-season="navidad"] {
+  --bg: #0d1a14; --bg-soft: #12241b; --card: #16291f; --card-2: #1d3528;
+  --line: #2c4a38; --pink: #e5484d; --pink-deep: #3d1a1c; --lav: #a8d8b9;
+  --violet: #2f7d4f; --violet-deep: #256b42; --muted: #b9d6c2; --faint: #8fb59c;
+}
+body[data-season="fin"] {
+  --bg: #171208; --bg-soft: #201809; --card: #271d0d; --card-2: #322612;
+  --line: #4d3a1a; --pink: #e8b64c; --pink-deep: #3d2f10; --lav: #f0d9a0;
+  --violet: #b8860b; --violet-deep: #96700a; --muted: #ddc99a; --faint: #b39f6e;
+}
+body[data-season="nuevo"] {
+  --bg: #0a1226; --bg-soft: #0f1a36; --card: #142242; --card-2: #1a2c54;
+  --line: #2a4176; --pink: #ffd166; --pink-deep: #3d3210; --lav: #a9c6ff;
+  --violet: #3d6bd8; --violet-deep: #2f56b5; --muted: #bccdf2; --faint: #8ea6d8;
+}
+.season-banner {
+  text-align: center; font-family: "Baloo 2", sans-serif; font-weight: 800;
+  font-size: 1.05rem; color: var(--pink); margin: 0 0 14px;
+  letter-spacing: .02em;
+}
+body[data-season] .wrap { position: relative; }
+body[data-season="navidad"] .season-banner::before,
+body[data-season="navidad"] .season-banner::after { content: " ❄ "; color: var(--lav); }
+body[data-season="fin"] .season-banner::before,
+body[data-season="fin"] .season-banner::after { content: " ✦ "; color: var(--lav); }
+body[data-season="nuevo"] .season-banner::before,
+body[data-season="nuevo"] .season-banner::after { content: " 🎆 "; }
