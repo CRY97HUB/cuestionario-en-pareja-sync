@@ -5,8 +5,8 @@
  * vieja guardada. La caché solo es un respaldo para abrir la
  * página si la red falla. La API nunca se cachea: las salas
  * siempre van contra el servidor. */
-const CACHE = "cuestionario-v1";
-const SHELL = ["/", "/manifest.json", "/icon-192.png", "/icon-512.png"];
+const CACHE = "cuestionario-v2";
+const SHELL = ["/", "/app.css", "/app.js", "/manifest.json", "/icon-192.png", "/icon-512.png"];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
