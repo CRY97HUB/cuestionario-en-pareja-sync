@@ -186,12 +186,15 @@ public class MainActivity extends Activity {
             @Override public void run() {
                 AppStyle.showDialog(self,
                         "En pareja " + Updater.installedVersionName(self),
-                        "Novedades de la 1.3.1:\n"
-                        + "· Imagen de resultados creada por la app, sin conexión.\n"
-                        + "· Apariencia de temporada: Navidad, Fin de año y Año Nuevo.\n"
-                        + "· Actualizaciones diferenciales desde cualquier versión anterior, "
-                        + "con novedades y tamaño antes de descargar.\n"
-                        + "· Diálogos acordes al estilo de la app.\n\n"
+                        "Novedades:\n"
+                        + "1.3.5 · Pantalla de carga original, sin tono de temporada.\n"
+                        + "1.3.4 · Botón de información «i» pequeño y estático, único.\n"
+                        + "1.3.3 · Botón «i» en minúscula con borde rosa.\n"
+                        + "1.3.2 · Botón de información estático.\n"
+                        + "1.3.1 · Imagen de resultados creada por la app, sin conexión; "
+                        + "apariencia de temporada; actualizaciones diferenciales desde "
+                        + "cualquier versión anterior con novedades y tamaño; "
+                        + "diálogos acordes al estilo de la app.\n\n"
                         + "Seguridad:\n"
                         + "· Respuestas y nombres cifrados de extremo a extremo "
                         + "con ChaCha20-Poly1305: el servidor no puede leerlos.\n"
