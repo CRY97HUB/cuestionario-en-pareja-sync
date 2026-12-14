@@ -102,7 +102,9 @@ public class MainActivity extends Activity {
                 ViewGroup.LayoutParams.MATCH_PARENT));
         frame.addView(webView);
         frame.addView(buildLoadingView());
-        frame.addView(buildInfoButton());
+        View infoButton = buildInfoButton();
+        frame.addView(infoButton);
+        infoButton.bringToFront();
         root.addView(frame);
         Button updateBtn = new Button(this);
         updateBtn.setText("En pareja " + Updater.installedVersionName(this)
@@ -155,14 +157,16 @@ public class MainActivity extends Activity {
         Button info = new Button(this);
         info.setText("i");
         info.setTypeface(android.graphics.Typeface.create(
-                "serif", android.graphics.Typeface.BOLD_ITALIC));
+                "sans-serif", android.graphics.Typeface.BOLD));
+        info.setAllCaps(false);
+        info.setElevation(AppStyle.dp(this, 24));
         info.setTextSize(22);
         info.setTextColor(Color.parseColor("#bcabf5"));
         android.graphics.drawable.GradientDrawable bg =
                 new android.graphics.drawable.GradientDrawable();
         bg.setShape(android.graphics.drawable.GradientDrawable.OVAL);
         bg.setColor(Color.parseColor("#1e1832"));
-        bg.setStroke(AppStyle.dp(this, 1), Color.parseColor("#372d57"));
+        bg.setStroke(AppStyle.dp(this, 2), Color.parseColor("#f0568f"));
         info.setBackground(bg);
         info.setPadding(0, 0, 0, 0);
         int size = AppStyle.dp(this, 44);
