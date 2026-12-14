@@ -148,12 +148,15 @@ public class MainActivity extends Activity {
         }
     }
 
-    /** Botón de información (ícono ⓘ) en la esquina superior
-     *  derecha: versión, novedades y notas de seguridad. */
+    /** Botón de información estático, fijo en la esquina superior
+     *  derecha (no se desplaza con la página), con una «i» dentro
+     *  del círculo: versión, novedades y notas de seguridad. */
     private View buildInfoButton() {
         Button info = new Button(this);
-        info.setText("ⓘ");
-        info.setTextSize(20);
+        info.setText("i");
+        info.setTypeface(android.graphics.Typeface.create(
+                "serif", android.graphics.Typeface.BOLD_ITALIC));
+        info.setTextSize(22);
         info.setTextColor(Color.parseColor("#bcabf5"));
         android.graphics.drawable.GradientDrawable bg =
                 new android.graphics.drawable.GradientDrawable();
