@@ -333,8 +333,10 @@ body[data-season="navidad"] section.panel::before {
   pointer-events: none; z-index: 40;
 }
 
-/* Botón de información: pequeño, en el mismo plano que la fecha. */
+/* Único botón de información: pequeño, fijo en la esquina
+   superior derecha, por encima de la página. */
 .info-btn {
+  position: fixed; top: 12px; right: 12px; z-index: 60;
   width: 30px; height: 30px; border-radius: 50%;
   border: 2px solid var(--pink); background: var(--card);
   color: var(--lav); font-weight: 800; font-size: .95rem;
