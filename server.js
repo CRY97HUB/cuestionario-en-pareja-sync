@@ -664,6 +664,11 @@ app.post("/api/rooms/:code/restore", (req, res) => {
   }
   let room = getRoom(code);
   let created = false;
+  if (!room && body.doneToday) {
+    // El teléfono ya completó hoy: no recrear la sala en solitario.
+    closedRooms.set(code, date);
+    return res.status(410).json({ error: "Ya terminaste hoy; esa sala ya se cerró." });
+  }
   if (!room) {
     if (rateLimited(clientIp(req), "createRoom")) {
       return res.status(429).json({ error: "Demasiados intentos. Espera un rato antes de volver a intentarlo." });
