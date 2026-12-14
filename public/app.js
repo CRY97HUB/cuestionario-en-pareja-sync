@@ -160,8 +160,10 @@ setInterval(tickCountdown, 1000);
 
 /* ---------- Pestañas: Inicio · Guía · Jugar · Configuración ---------- */
 var currentTab = "inicio";
+var tabScroll = {};
 var tabsLocked = false;
 function activateTab(name) {
+  tabScroll[currentTab] = window.scrollY || 0;
   currentTab = name;
   ["inicio", "guia", "jugar", "config"].forEach(function (t) {
     document.getElementById("tab-" + t).classList.toggle("hidden", t !== name);
@@ -169,7 +171,7 @@ function activateTab(name) {
     btn.classList.toggle("active", t === name);
     btn.setAttribute("aria-selected", t === name ? "true" : "false");
   });
-  window.scrollTo(0, 0);
+  window.scrollTo(0, tabScroll[name] || 0);
 }
 function setTabsLocked(locked) {
   tabsLocked = locked;
