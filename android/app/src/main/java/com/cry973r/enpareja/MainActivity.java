@@ -102,6 +102,7 @@ public class MainActivity extends Activity {
                 ViewGroup.LayoutParams.MATCH_PARENT));
         frame.addView(webView);
         frame.addView(buildLoadingView());
+        frame.addView(buildInfoButton());
         root.addView(frame);
         Button updateBtn = new Button(this);
         updateBtn.setText("En pareja " + Updater.installedVersionName(this)
@@ -147,13 +148,56 @@ public class MainActivity extends Activity {
         }
     }
 
+    /** Botón de información (ícono ⓘ) en la esquina superior
+     *  derecha: versión, novedades y notas de seguridad. */
+    private View buildInfoButton() {
+        Button info = new Button(this);
+        info.setText("ⓘ");
+        info.setTextSize(20);
+        info.setTextColor(Color.parseColor("#bcabf5"));
+        android.graphics.drawable.GradientDrawable bg =
+                new android.graphics.drawable.GradientDrawable();
+        bg.setShape(android.graphics.drawable.GradientDrawable.OVAL);
+        bg.setColor(Color.parseColor("#1e1832"));
+        bg.setStroke(AppStyle.dp(this, 1), Color.parseColor("#372d57"));
+        info.setBackground(bg);
+        info.setPadding(0, 0, 0, 0);
+        int size = AppStyle.dp(this, 44);
+        FrameLayout.LayoutParams params = new FrameLayout.LayoutParams(size, size);
+        params.gravity = Gravity.TOP | Gravity.END;
+        params.topMargin = AppStyle.dp(this, 10);
+        params.rightMargin = AppStyle.dp(this, 10);
+        info.setLayoutParams(params);
+        final Activity self = this;
+        info.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                AppStyle.showDialog(self,
+                        "En pareja " + Updater.installedVersionName(self),
+                        "Novedades de la 1.3.1:\n"
+                        + "· Imagen de resultados creada por la app, sin conexión.\n"
+                        + "· Apariencia de temporada: Navidad, Fin de año y Año Nuevo.\n"
+                        + "· Actualizaciones diferenciales desde cualquier versión anterior, "
+                        + "con novedades y tamaño antes de descargar.\n"
+                        + "· Diálogos acordes al estilo de la app.\n\n"
+                        + "Seguridad:\n"
+                        + "· Respuestas y nombres cifrados de extremo a extremo "
+                        + "con ChaCha20-Poly1305: el servidor no puede leerlos.\n"
+                        + "· Código de sala de 8 caracteres alfanuméricos.\n"
+                        + "· Sin cuentas: nada de registro ni contraseñas.",
+                        "Cerrar", null, null, null);
+            }
+        });
+        return info;
+    }
+
     /** Pantalla de carga propia: tapa la página negra de Render
      *  mientras el servicio despierta. */
     private View buildLoadingView() {
         loadingView = new LinearLayout(this);
         loadingView.setOrientation(LinearLayout.VERTICAL);
         loadingView.setGravity(Gravity.CENTER);
-        loadingView.setBackgroundColor(Color.parseColor("#120e1f"));
+        final int season = Season.current();
+        loadingView.setBackgroundColor(Color.parseColor(Season.background(season)));
         loadingView.setLayoutParams(new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.MATCH_PARENT));
@@ -164,9 +208,10 @@ public class MainActivity extends Activity {
         logoParams.gravity = Gravity.CENTER_HORIZONTAL;
         loadingView.addView(logo, logoParams);
         TextView label = new TextView(this);
-        label.setText("Cargando");
+        String greeting = Season.greeting(season);
+        label.setText(greeting != null ? greeting + "\nCargando" : "Cargando");
         label.setTextSize(22);
-        label.setTextColor(Color.parseColor("#cdbffa"));
+        label.setTextColor(Color.parseColor(Season.accent(season)));
         label.setGravity(Gravity.CENTER);
         label.setPadding(0, 24, 0, 24);
         loadingView.addView(label);
@@ -194,6 +239,41 @@ public class MainActivity extends Activity {
      *  compartir ni descargar archivos, así que la página pasa la
      *  imagen en base64 y la app la guarda o la comparte. */
     public class ImageBridge {
+        /** Imagen nativa sin conexión: la página pasa los datos y
+         *  la app dibuja el PNG (mismo resultado visual). */
+        @JavascriptInterface
+        public void saveScoreImage(String json) {
+            try {
+                Uri uri = savePngToGallery(ScoreImage.drawPng(MainActivity.this, json));
+                toast(uri != null ? "Imagen guardada en la galería."
+                        : "No se pudo guardar la imagen.");
+            } catch (Exception e) {
+                toast("No se pudo guardar la imagen.");
+            }
+        }
+
+        @JavascriptInterface
+        public void shareScoreImage(String json) {
+            try {
+                final Uri uri = savePngToGallery(ScoreImage.drawPng(MainActivity.this, json));
+                if (uri == null) {
+                    toast("No se pudo preparar la imagen.");
+                    return;
+                }
+                runOnUiThread(new Runnable() {
+                    @Override public void run() {
+                        Intent share = new Intent(Intent.ACTION_SEND);
+                        share.setType("image/png");
+                        share.putExtra(Intent.EXTRA_STREAM, uri);
+                        share.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                        startActivity(Intent.createChooser(share, "Compartir resultados"));
+                    }
+                });
+            } catch (Exception e) {
+                toast("No se pudo preparar la imagen.");
+            }
+        }
+
         @JavascriptInterface
         public void saveImage(String dataUrl) {
             Uri uri = saveToGallery(dataUrl);
@@ -222,7 +302,14 @@ public class MainActivity extends Activity {
         private Uri saveToGallery(String dataUrl) {
             try {
                 String base64 = dataUrl.substring(dataUrl.indexOf(',') + 1);
-                byte[] png = Base64.decode(base64, Base64.DEFAULT);
+                return savePngToGallery(Base64.decode(base64, Base64.DEFAULT));
+            } catch (Exception e) {
+                return null;
+            }
+        }
+
+        private Uri savePngToGallery(byte[] png) {
+            try {
                 ContentValues values = new ContentValues();
                 values.put(MediaStore.Images.Media.DISPLAY_NAME,
                         "resultados-en-pareja-" + System.currentTimeMillis() + ".png");

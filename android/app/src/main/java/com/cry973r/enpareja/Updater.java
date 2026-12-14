@@ -1,7 +1,6 @@
 package com.cry973r.enpareja;
 
 import android.app.Activity;
-import android.app.AlertDialog;
 import android.app.PendingIntent;
 import android.content.Context;
 import android.content.Intent;
@@ -12,6 +11,7 @@ import android.os.Build;
 import android.provider.Settings;
 import android.widget.Toast;
 
+import org.json.JSONArray;
 import org.json.JSONObject;
 
 import java.io.ByteArrayInputStream;
@@ -78,32 +78,30 @@ public final class Updater {
                 if (manual) toast(activity, "Ya tienes la última versión.");
                 return;
             }
-            boolean canDelta = info.optInt("deltaFromVersionCode", -1) == installed
-                    && info.has("deltaUrl");
-            long bytes = canDelta ? info.optLong("deltaSize", 0) : info.optLong("apkSize", 0);
-            String msg = "Versión " + info.optString("versionName", "") + " disponible.\n"
-                    + (canDelta ? "Descarga diferencial: " : "Descarga: ")
-                    + Math.max(1, bytes / 1024) + " KB.";
+            final JSONObject delta = selectDelta(info, installed);
+            long bytes = delta != null ? delta.optLong("size", 0)
+                    : info.optLong("apkSize", 0);
+            StringBuilder msg = new StringBuilder();
+            msg.append("Versión ").append(info.optString("versionName", ""))
+                    .append(" disponible.\n");
+            String notes = info.optString("notes", "").trim();
+            if (!notes.isEmpty()) msg.append("\nNovedades:\n").append(notes).append("\n");
+            msg.append("\n").append(delta != null ? "Descarga diferencial: " : "Descarga: ")
+                    .append(Math.max(1, bytes / 1024)).append(" KB.");
             final JSONObject infoFinal = info;
-            final boolean canDeltaFinal = canDelta;
+            final String msgFinal = msg.toString();
             activity.runOnUiThread(new Runnable() {
                 @Override public void run() {
-                    new AlertDialog.Builder(activity)
-                            .setTitle("Actualización de En pareja")
-                            .setMessage(msg)
-                            .setPositiveButton("Actualizar",
-                                    new android.content.DialogInterface.OnClickListener() {
-                                        @Override public void onClick(
-                                                android.content.DialogInterface d, int w) {
-                                            new Thread(new Runnable() {
-                                                @Override public void run() {
-                                                    downloadAndInstall(activity, infoFinal, canDeltaFinal);
-                                                }
-                                            }).start();
+                    AppStyle.showDialog(activity, "Actualización de En pareja", msgFinal,
+                            "Actualizar", new AppStyle.Action() {
+                                @Override public void run() {
+                                    new Thread(new Runnable() {
+                                        @Override public void run() {
+                                            downloadAndInstall(activity, infoFinal, delta);
                                         }
-                                    })
-                            .setNegativeButton("Ahora no", null)
-                            .show();
+                                    }).start();
+                                }
+                            }, "Ahora no", null);
                 }
             });
         } catch (Exception e) {
@@ -111,14 +109,42 @@ public final class Updater {
         }
     }
 
-    private static void downloadAndInstall(Activity activity, JSONObject info, boolean canDelta) {
+    /** Parche cuyo origen coincide con la instalada: primero la
+     *  lista «deltas» (varios orígenes, como Aural); si no, los
+     *  campos clásicos deltaFromVersionCode/deltaUrl. Null si no
+     *  hay parche para esta versión (descarga completa). */
+    public static JSONObject selectDelta(JSONObject info, int installed) {
+        JSONArray deltas = info.optJSONArray("deltas");
+        if (deltas != null) {
+            for (int i = 0; i < deltas.length(); i++) {
+                JSONObject d = deltas.optJSONObject(i);
+                if (d != null && d.optInt("fromVersionCode", -1) == installed
+                        && d.has("url")) {
+                    return d;
+                }
+            }
+        }
+        if (info.optInt("deltaFromVersionCode", -1) == installed && info.has("deltaUrl")) {
+            JSONObject d = new JSONObject();
+            try {
+                d.put("fromVersionCode", installed);
+                d.put("url", info.getString("deltaUrl"));
+                d.put("sha256", info.optString("deltaSha256"));
+                d.put("size", info.optLong("deltaSize", 0));
+            } catch (Exception ignored) {}
+            return d;
+        }
+        return null;
+    }
+
+    private static void downloadAndInstall(Activity activity, JSONObject info, JSONObject delta) {
         try {
             toast(activity, "Descargando actualización…");
             byte[] apk = null;
-            if (canDelta) {
+            if (delta != null) {
                 try {
-                    byte[] patch = download(info.getString("deltaUrl"));
-                    if (DeltaApplier.sha256Hex(patch).equals(info.optString("deltaSha256"))) {
+                    byte[] patch = download(delta.getString("url"));
+                    if (DeltaApplier.sha256Hex(patch).equals(delta.optString("sha256"))) {
                         byte[] oldApk = readFile(new File(
                                 activity.getApplicationInfo().sourceDir));
                         byte[] rebuilt = DeltaApplier.apply(oldApk,
@@ -175,21 +201,16 @@ public final class Updater {
             }
             activity.runOnUiThread(new Runnable() {
                 @Override public void run() {
-                    new AlertDialog.Builder(activity)
-                            .setTitle("Permiso para instalar")
-                            .setMessage("Para actualizarse sola, la app necesita permiso "
-                                    + "para instalar aplicaciones. Actívalo y vuelve a intentarlo.")
-                            .setPositiveButton("Abrir ajustes",
-                                    new android.content.DialogInterface.OnClickListener() {
-                                        @Override public void onClick(
-                                                android.content.DialogInterface d, int w) {
-                                            activity.startActivity(new Intent(
-                                                    Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
-                                                    Uri.parse("package:" + activity.getPackageName())));
-                                        }
-                                    })
-                            .setNegativeButton("Ahora no", null)
-                            .show();
+                    AppStyle.showDialog(activity, "Permiso para instalar",
+                            "Para actualizarse sola, la app necesita permiso "
+                                    + "para instalar aplicaciones. Actívalo y vuelve a intentarlo.",
+                            "Abrir ajustes", new AppStyle.Action() {
+                                @Override public void run() {
+                                    activity.startActivity(new Intent(
+                                            Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                                            Uri.parse("package:" + activity.getPackageName())));
+                                }
+                            }, "Ahora no", null);
                 }
             });
             return;
