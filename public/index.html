@@ -62,10 +62,6 @@
               <button class="btn" id="linkRedeemBtn">Vincular</button>
             </div>
           </div>
-          <div class="btn-row">
-            <button class="btn" id="playBtn" disabled>Jugar</button>
-          </div>
-          <p class="sub" id="playNote"></p>
           <div class="btn-row hidden" id="unlinkRow">
             <button class="btn ghost" id="unlinkBtn">Desvincular este teléfono</button>
           </div>
@@ -97,61 +93,29 @@
           <h2>Cómo se juega entre dos teléfonos</h2>
           <ol class="steps">
             <li><span class="step-n">1</span><p><strong>Vinculen sus dispositivos una sola vez</strong> desde Inicio: uno toca «Crear código» y el otro «Ingresar código» con ese código, antes de que caduque en 10 minutos.</p></li>
-            <li><span class="step-n">2</span><p><strong>Cada día, toquen Jugar en Inicio.</strong> La sala de hoy se abre sola en los dos teléfonos, sin teclear códigos. El tema cambia a medianoche, hora de Cuba.</p></li>
+            <li><span class="step-n">2</span><p><strong>Cada día, en la pestaña Jugar toquen «Responder cuestionario».</strong> La sala de hoy se abre sola en los dos teléfonos, sin teclear códigos. El tema cambia a medianoche, hora de Cuba.</p></li>
             <li><span class="step-n">3</span><p><strong>Cada quien responde en su teléfono:</strong> 1 o 2 respuestas por pregunta, o <strong>Depende</strong>. Son 10 preguntas y el avance se guarda en el teléfono.</p></li>
             <li><span class="step-n">4</span><p><strong>La comparación aparece sola</strong> en cuanto los dos terminan. Se queda en pantalla hasta que pulsen <strong>Terminar</strong>; la sala se cierra cuando los dos lo pulsan o a los 10 minutos.</p></li>
-            <li><span class="step-n">5</span><p><strong>Sin vincular también se puede:</strong> en la pestaña Jugar, uno crea una sala y comparte el código de 8 caracteres, o el otro se une con ese código.</p></li>
-            <li><span class="step-n">6</span><p><strong>Si el servicio se reinició</strong> y tu sala de hoy desapareció, restáurala a mano en la pestaña Jugar, en «Restaurar sala», escribiendo su código. Nunca se restaura sola, y una sala de un día anterior no se restaura.</p></li>
+            <li><span class="step-n">5</span><p><strong>Si ya respondieron hoy</strong>, el botón queda inhabilitado y verán la cuenta regresiva para el próximo cuestionario.</p></li>
+            <li><span class="step-n">6</span><p><strong>Activen las notificaciones</strong> en Configuración y la app les avisará cuando el nuevo cuestionario esté disponible.</p></li>
           </ol>
         </div>
       </div>
 
       <!-- ============ Pestaña: Jugar ============ -->
       <div class="tab-panel hidden" id="tab-jugar" role="tabpanel" aria-label="Jugar">
-        <!-- Sala manual: respaldo del código de siempre. -->
         <div id="roomScreen">
           <section class="panel panel-flush">
-            <h2>Sala con código</h2>
-            <p class="sub">Respaldo manual: crea una sala y comparte su código, o únete a la de tu pareja. Tu nombre se escribe en Configuración.</p>
+            <h2>Cuestionario de hoy</h2>
+            <p class="sub">Al estar vinculados, la sala de hoy se abre sola en los dos teléfonos.</p>
             <div class="btn-row">
-              <button class="btn" id="createBtn">Crear sala</button>
+              <button class="btn" id="playBtn" disabled>Responder cuestionario</button>
             </div>
-
-            <div class="divider">o únete con un código</div>
-            <label class="field-label" for="codeInput">Código de la sala</label>
-            <input class="text-input code" id="codeInput" type="text" maxlength="8" placeholder="8 caracteres" autocomplete="off" autocapitalize="off" spellcheck="false" />
-            <div class="btn-row">
-              <button class="btn ghost" id="joinBtn">Unirme a la sala</button>
-            </div>
+            <p class="sub" id="playNote"></p>
+            <p class="sub hidden" id="playCountdown">Próximo cuestionario disponible en <strong id="playCountdownTime">--:--:--</strong></p>
             <p class="msg" id="roomMsg"></p>
-            <div class="divider">Restaurar sala</div>
-            <p class="sub">Si el servicio se reinició y tu sala de hoy desapareció, escribe aquí su código para restaurarla desde este teléfono. No se restaura sola.</p>
-            <label class="field-label" for="restoreCodeInput">Código de la sala a restaurar</label>
-            <input class="text-input code" id="restoreCodeInput" type="text" maxlength="8" placeholder="8 caracteres" autocomplete="off" autocapitalize="off" spellcheck="false" />
-            <div class="btn-row">
-              <button class="btn ghost" id="restoreBtn">Restaurar sala</button>
-            </div>
-            <p class="msg" id="restoreMsg"></p>
           </section>
         </div>
-
-        <!-- Compartir código de sala -->
-        <section class="panel hidden" id="shareScreen">
-          <h2>Tu sala está lista</h2>
-          <p class="sub">Comparte este código o el enlace con tu pareja para que se una desde su teléfono.</p>
-          <div class="code-box">
-            <div class="code-label">Código de la sala</div>
-            <div class="code" id="roomCode">—</div>
-          </div>
-          <div class="btn-row two">
-            <button class="btn ghost" id="copyCodeBtn">Copiar código</button>
-            <a class="btn wa" id="waBtn" href="#" target="_blank" rel="noopener">Enviar por WhatsApp</a>
-          </div>
-          <p class="msg" id="copyMsg"></p>
-          <div class="btn-row">
-            <button class="btn" id="startBtn">Empezar a responder</button>
-          </div>
-        </section>
 
         <!-- Cuestionario -->
         <div id="quizScreen" class="hidden">
@@ -224,6 +188,15 @@
           <div class="btn-row hidden" id="installRow">
             <button class="btn ghost" id="installBtn">Instalar la app en este teléfono</button>
           </div>
+        </section>
+
+        <section class="panel">
+          <h2>Notificaciones</h2>
+          <p class="sub">Aviso cuando el nuevo cuestionario esté disponible para responder, a medianoche hora de Cuba.</p>
+          <div class="btn-row">
+            <button class="btn ghost" id="notifyBtn">Activar notificaciones</button>
+          </div>
+          <p class="msg" id="notifyMsg"></p>
         </section>
 
         <section class="panel">

@@ -117,17 +117,41 @@ document.addEventListener("visibilitychange", function () {
   if (!document.hidden && noThemeToday) retryToday();
 });
 setInterval(function () { if (noThemeToday) retryToday(); }, 30000);
+/* Medianoche de Cuba (UTC-4 fijo): ms hasta el próximo tema. */
+function msToNextCubaMidnight() {
+  var cubaNow = new Date(Date.now() - 4 * 60 * 60 * 1000);
+  var next = Date.UTC(cubaNow.getUTCFullYear(), cubaNow.getUTCMonth(),
+    cubaNow.getUTCDate() + 1, 4, 0, 0);
+  return Math.max(0, next - Date.now());
+}
+function fmtCountdown(ms) {
+  var s = Math.floor(ms / 1000);
+  return String(Math.floor(s / 3600)).padStart(2, "0") + ":" +
+    String(Math.floor(s % 3600 / 60)).padStart(2, "0") + ":" +
+    String(s % 60).padStart(2, "0");
+}
+var lastCubaDay = null;
 function tickCountdown() {
   var t = new Date();
   if (t.getDate() !== lastDay) {
     lastDay = t.getDate();
     if (noThemeToday) retryToday();
   }
+  var cubaDay = cubaTodayStrLocal();
+  if (lastCubaDay && cubaDay !== lastCubaDay) {
+    // Nuevo cuestionario disponible: refrescar y avisar.
+    retryToday();
+    if (typeof refreshLinkUI === "function") refreshLinkUI();
+    notifyQuestionAvailable();
+  }
+  lastCubaDay = cubaDay;
   var next = new Date(t.getFullYear(), t.getMonth(), t.getDate() + 1, 0, 0, 0);
   var diff = Math.max(0, next - t);
   var h = Math.floor(diff / 3600000), m = Math.floor(diff % 3600000 / 60000), s = Math.floor(diff % 60000 / 1000);
   var text = String(h).padStart(2, "0") + ":" + String(m).padStart(2, "0") + ":" + String(s).padStart(2, "0");
   document.getElementById("countdown").textContent = text;
+  var pct = document.getElementById("playCountdownTime");
+  if (pct) pct.textContent = fmtCountdown(msToNextCubaMidnight());
   var cardCd = document.getElementById("midnightCountdown");
   if (cardCd) cardCd.textContent = text;
 }
@@ -166,7 +190,7 @@ function goToName(msgSetter) {
 }
 
 function show(id) {
-  ["roomScreen", "shareScreen", "quizScreen", "waitScreen", "resultsSection"].forEach(function (s) {
+  ["roomScreen", "quizScreen", "waitScreen", "resultsSection"].forEach(function (s) {
     document.getElementById(s).classList.toggle("hidden", s !== id);
   });
   if (id === "roomScreen") {
@@ -521,90 +545,6 @@ function setRoomMsg(text, ok) {
   roomMsg.className = "msg " + (ok ? "ok" : "err");
 }
 
-// Si el enlace trae ?room=XXXXXXXX, prellenar el código.
-// El código es sensible a mayúsculas y minúsculas: no se toca.
-var params = new URLSearchParams(location.search);
-var preCode = (params.get("room") || "").trim().slice(0, 8);
-if (preCode) document.getElementById("codeInput").value = preCode;
-
-function roomLink(code) {
-  return location.origin + location.pathname + "?room=" + encodeURIComponent(code);
-}
-
-var createInFlight = false;
-document.getElementById("createBtn").addEventListener("click", async function () {
-  if (createInFlight) return;
-  var name = document.getElementById("nameInput").value.trim();
-  if (!name) { goToName(setRoomMsg); return; }
-  setRoomMsg("");
-  createInFlight = true;
-  try {
-    // El cifrado se comprueba antes de crear la sala: si no
-    // carga, no se crea ninguna sala huérfana en el servidor.
-    await ensureSodium();
-    // Paso 1: crear la sala sin nombre; paso 2: cifrarlo con la
-    // clave de la sala (código + sal) y enviarlo cifrado.
-    const r = await api("/api/rooms", {
-      method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({})
-    });
-    state.code = r.code; state.playerId = r.playerId; state.myName = name;
-    await ensureRoomKey(r.code, r.salt);
-    var nameCipher = await sendNameCipher(r.code, r.playerId, name);
-    saveRoomLocal({ code: r.code, playerId: r.playerId, name: name, nameCipher: nameCipher, salt: r.salt, date: r.date, themeIndex: r.themeIndex });
-    document.getElementById("roomCode").textContent = r.code;
-    var msg = "Únete a nuestro cuestionario en pareja de hoy con el código " + r.code + " o este enlace: " + roomLink(r.code);
-    document.getElementById("waBtn").href = "https://wa.me/?text=" + encodeURIComponent(msg);
-    show("shareScreen");
-  } catch (e) { setRoomMsg(e.message); }
-  createInFlight = false;
-});
-
-var joinInFlight = false;
-document.getElementById("joinBtn").addEventListener("click", async function () {
-  if (joinInFlight) return;
-  var name = document.getElementById("nameInput").value.trim();
-  // El código es sensible a mayúsculas y minúsculas: no se toca.
-  var code = document.getElementById("codeInput").value.trim();
-  if (!name) { goToName(setRoomMsg); return; }
-  if (!code) { setRoomMsg("Escribe el código de la sala."); return; }
-  if (code.length !== 8) { setRoomMsg("El código tiene 8 caracteres."); return; }
-  setRoomMsg("");
-  joinInFlight = true;
-  try {
-    // El cifrado se comprueba antes de entrar a la sala.
-    await ensureSodium();
-    // Si ya tengo un lugar guardado en esta sala, lo retomo en vez de crear otro.
-    if (localStorage.getItem("cq-room") === code && localStorage.getItem("cq-player")) {
-      if (await resumeSession()) return;
-    }
-    var body = {};
-    // Si este teléfono ya entró a esta sala, su playerId le
-    // devuelve su mismo lugar aunque la sala esté llena.
-    if (localStorage.getItem("cq-room") === code && localStorage.getItem("cq-player")) {
-      body.playerId = localStorage.getItem("cq-player");
-    }
-    const r = await api("/api/rooms/" + encodeURIComponent(code) + "/join", {
-      method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(body)
-    });
-    state.code = r.code; state.playerId = r.playerId; state.myName = name;
-    await ensureRoomKey(r.code, r.salt);
-    var nameCipher = await sendNameCipher(r.code, r.playerId, name);
-    saveRoomLocal({ code: r.code, playerId: r.playerId, name: name, nameCipher: nameCipher, salt: r.salt, date: r.date, themeIndex: r.themeIndex });
-    startQuiz();
-  } catch (e) {
-    // Si la sala desapareció por un reinicio del servicio, el
-    // teléfono de quien la creó la reconstruye al abrir la
-    // página; con eso, reintentar ya funciona.
-    if (/no existe o ya caducó/.test(e.message)) {
-      setRoomMsg(e.message + " Si el código es correcto, pide a tu pareja que abra la página y vuelve a intentarlo en un momento.");
-    } else if (/ya tiene dos personas/.test(e.message)) {
-      setRoomMsg("Esa sala ya tiene dos personas. Si ya habías entrado desde este teléfono, recarga la página para retomar tu lugar. Si no, pide a tu pareja que cree una sala nueva.");
-    } else setRoomMsg(e.message);
-  } finally { joinInFlight = false; }
-});
-
 /* ---------- Retomar la sala si se cerró la pestaña ----------
  * Si el teléfono guardó la sala, el jugador vuelve a su mismo
  * lugar: a responder si no terminó, a esperar si ya respondió,
@@ -675,9 +615,9 @@ async function resumeSession() {
     // No se restaura sola: lo guardado se conserva para que la
     // persona la restaure a mano escribiendo el código en
     // «Restaurar sala», si quiere.
-    var rm = document.getElementById("restoreMsg");
+    var rm = document.getElementById("roomMsg");
     if (rm) {
-      rm.textContent = "Tienes una sala de hoy guardada en este teléfono. Si desapareció del servidor, escribe su código aquí para restaurarla.";
+      rm.textContent = "Tu sala de hoy no está en el servidor (pudo reiniciarse). Toca «Responder cuestionario» en la pestaña Jugar para abrirla de nuevo.";
       rm.className = "msg";
     }
     // La sala guardada ya no existe: si hoy tampoco hay tema,
@@ -720,16 +660,6 @@ window.addEventListener("appinstalled", function () {
   document.getElementById("installRow").classList.add("hidden");
 });
 
-document.getElementById("copyCodeBtn").addEventListener("click", function () {
-  var msg = document.getElementById("copyMsg");
-  function done() { msg.textContent = "Código copiado. Mándaselo a tu pareja."; msg.className = "msg ok"; }
-  function fail() { msg.textContent = "No se pudo copiar solo. Cópialo a mano."; msg.className = "msg err"; }
-  if (navigator.clipboard && navigator.clipboard.writeText) {
-    navigator.clipboard.writeText(state.code).then(done, fail);
-  } else { fail(); }
-});
-
-document.getElementById("startBtn").addEventListener("click", function () { startQuiz(); });
 
 /* ---------- Cuestionario ---------- */
 var heartsSvg = '<svg width="86" height="86" viewBox="0 0 24 24" fill="#ffffff" aria-hidden="true"><path d="M12 21s-7.5-4.9-10-9.3C.4 8.6 2.3 5 5.7 5c2 0 3.4 1.1 4.3 2.4h4c.9-1.3 2.3-2.4 4.3-2.4 3.4 0 5.3 3.6 3.7 6.7C19.5 16.1 12 21 12 21z" opacity=".55" transform="scale(.62) translate(2 6)"/><path d="M12 21s-7.5-4.9-10-9.3C.4 8.6 2.3 5 5.7 5c2 0 3.4 1.1 4.3 2.4C10.9 6.1 12.3 5 14.3 5c3.4 0 5.3 3.6 3.7 6.7C19.5 16.1 12 21 12 21z" transform="scale(.45) translate(14 12)"/></svg>';
@@ -959,7 +889,7 @@ async function pollOnce() {
         if (r.bothDone) await finishWait();
         return;
       }
-      waitMsg.textContent = "Tu sala ya no está en el servidor. Ve a la pantalla principal y restaúrala escribiendo su código en «Restaurar sala».";
+      waitMsg.textContent = "Tu sala ya no está en el servidor (pudo reiniciarse). Vuelve a la pestaña Jugar y toca «Responder cuestionario» para abrirla de nuevo.";
       waitMsg.className = "msg err";
       stopPolling();
       return;
@@ -1344,38 +1274,9 @@ document.getElementById("doneBtn").addEventListener("click", function () {
   document.getElementById("results").innerHTML = "";
   document.getElementById("quiz").innerHTML = "";
   document.getElementById("waitList").innerHTML = "";
-  document.getElementById("codeInput").value = "";
   document.getElementById("roomMsg").textContent = "";
   renderStreak();
   show("roomScreen");
-});
-
-/* ---------- Restaurar sala: solo a mano, con su código ---------- */
-document.getElementById("restoreBtn").addEventListener("click", async function () {
-  var msg = document.getElementById("restoreMsg");
-  var code = document.getElementById("restoreCodeInput").value.trim();
-  if (code.length !== 8) {
-    msg.textContent = "El código tiene 8 caracteres.";
-    msg.className = "msg err";
-    return;
-  }
-  if (code !== localStorage.getItem("cq-room")) {
-    msg.textContent = "Ese código no coincide con la sala guardada en este teléfono; no se puede restaurar desde aquí.";
-    msg.className = "msg err";
-    return;
-  }
-  msg.textContent = "Restaurando tu sala…";
-  msg.className = "msg";
-  var r = await restoreRoom(code);
-  if (r) {
-    msg.textContent = "";
-    try { await enterRoom(r); } catch (e) {
-      msg.textContent = e.message; msg.className = "msg err";
-    }
-  } else {
-    msg.textContent = "No se pudo restaurar: esa sala ya se cerró o ya terminaste hoy.";
-    msg.className = "msg err";
-  }
 });
 
 /* ---------- Recuperar el día en la racha ----------
@@ -1491,18 +1392,20 @@ function refreshLinkUI() {
   var playNote = document.getElementById("playNote");
   document.getElementById("unlinkRow").classList.toggle("hidden", !linked);
   document.getElementById("linkStatus").textContent = linked
-    ? "Vinculado con tu pareja. La sala de hoy se abre sola con «Jugar»."
+    ? "Vinculado con tu pareja."
     : "Vincula este teléfono con el de tu pareja una sola vez y la sala de cada día se abrirá sola, sin teclear códigos.";
   if (!linked) {
     playBtn.disabled = true;
-    playNote.textContent = "Vincula los dispositivos para jugar sin código, o usa el código manual en la pestaña Jugar.";
+    playNote.textContent = "Vincula los dispositivos en Inicio para poder responder el cuestionario.";
   } else if (doneTodayLocal()) {
     playBtn.disabled = true;
-    playNote.textContent = "Ya completaron el cuestionario de hoy. El próximo tema llega a medianoche.";
+    playNote.textContent = "Ya respondieron el cuestionario de hoy.";
   } else {
     playBtn.disabled = false;
     playNote.textContent = "";
   }
+  var pc = document.getElementById("playCountdown");
+  if (pc) pc.classList.toggle("hidden", !(linked && doneTodayLocal()));
   renderStreak();
 }
 function setLinkMsg(text, ok) {
@@ -1570,18 +1473,18 @@ document.getElementById("unlinkBtn").addEventListener("click", function () {
   ["cq-link-secret", "cq-link-device-key", "cq-link-device-id"].forEach(function (k) {
     try { localStorage.removeItem(k); } catch (e) {}
   });
-  setLinkMsg("Este teléfono quedó desvinculado. El código manual sigue disponible.", true);
+  setLinkMsg("Este teléfono quedó desvinculado.", true);
   refreshLinkUI();
 });
 document.getElementById("playBtn").addEventListener("click", async function () {
   var name = document.getElementById("nameInput").value.trim()
     || localStorage.getItem("cq-name") || "";
-  if (!name) { goToName(setLinkMsg); return; }
+  if (!name) { goToName(setRoomMsg); return; }
   if (doneTodayLocal()) { refreshLinkUI(); return; }
   try {
     await ensureSodium();
     var secret = loadLinkSecret();
-    if (!secret) { setLinkMsg("No se pudo leer el vínculo. Vuelve a vincular los dispositivos."); return; }
+    if (!secret) { setRoomMsg("No se pudo leer el vínculo. Vuelve a vincular los dispositivos en Inicio."); return; }
     var daily = dailyRoomData(secret);
     secret = null; // descifrado solo al usarlo
     var r = await api("/api/rooms/auto", {
@@ -1594,9 +1497,71 @@ document.getElementById("playBtn").addEventListener("click", async function () {
     saveRoomLocal({ code: r.code, playerId: r.playerId, name: name, nameCipher: nameCipher,
                     salt: r.salt, date: r.date, themeIndex: r.themeIndex });
     await enterRoom(Object.assign({}, r, { nameCipher: nameCipher }));
-  } catch (e) { setLinkMsg(e.message); refreshLinkUI(); }
+  } catch (e) { setRoomMsg(e.message); refreshLinkUI(); }
 });
 refreshLinkUI();
+
+/* ---------- Notificación: nuevo cuestionario disponible ----------
+ * En la app debug, puente nativo: notificación local programada
+ * a medianoche de Cuba, aunque la app esté cerrada. En navegador/
+ * PWA: Notification API + service worker, programada mientras la
+ * página o la PWA sigan vivas; no hay servidor push. El permiso
+ * solo se pide desde Configuración, sin acosar. */
+var notifyTimer = null;
+function notifyQuestionAvailable() {
+  if (!localStorage.getItem("cq-link-secret") || doneTodayLocal()) return;
+  var title = "Nuevo cuestionario disponible";
+  var opts = { body: "Ya pueden responder el cuestionario de hoy en pareja.",
+               icon: "icon-192.png", tag: "cuestionario-diario" };
+  if (window.EnPareja && EnPareja.scheduleDailyNotification) return; // lo hace la app
+  if (!("Notification" in window) || Notification.permission !== "granted") return;
+  if (navigator.serviceWorker && navigator.serviceWorker.ready) {
+    navigator.serviceWorker.ready.then(function (reg) {
+      reg.showNotification(title, opts);
+    }).catch(function () { try { new Notification(title, opts); } catch (e) {} });
+  } else {
+    try { new Notification(title, opts); } catch (e) {}
+  }
+}
+function scheduleWebNotification() {
+  clearTimeout(notifyTimer);
+  if (window.EnPareja && EnPareja.scheduleDailyNotification) return;
+  if (!("Notification" in window) || Notification.permission !== "granted") return;
+  notifyTimer = setTimeout(function () {
+    notifyQuestionAvailable();
+    scheduleWebNotification();
+  }, Math.min(msToNextCubaMidnight() + 1000, 2147483647));
+}
+function setNotifyMsg(text, ok) {
+  var m = document.getElementById("notifyMsg");
+  if (m) { m.textContent = text; m.className = "msg " + (ok ? "ok" : "err"); }
+}
+document.getElementById("notifyBtn").addEventListener("click", async function () {
+  if (window.EnPareja && EnPareja.scheduleDailyNotification) {
+    EnPareja.scheduleDailyNotification();
+    try { localStorage.setItem("cq-notify", "1"); } catch (e) {}
+    setNotifyMsg("Notificaciones activadas: la app avisará a medianoche cuando el nuevo cuestionario esté disponible.", true);
+    return;
+  }
+  if (!("Notification" in window)) {
+    setNotifyMsg("Este navegador no soporta notificaciones. En la app sí se puede activar.");
+    return;
+  }
+  var perm = Notification.permission;
+  if (perm === "default") perm = await Notification.requestPermission();
+  if (perm === "granted") {
+    try { localStorage.setItem("cq-notify", "1"); } catch (e) {}
+    scheduleWebNotification();
+    setNotifyMsg("Notificaciones activadas: avisaremos a medianoche mientras la página o la app instalada sigan abiertas.", true);
+  } else {
+    setNotifyMsg("Notificaciones no permitidas. Puedes permitirlas en los ajustes del navegador.");
+  }
+});
+if (localStorage.getItem("cq-notify") === "1") {
+  if (window.EnPareja && EnPareja.scheduleDailyNotification) {
+    EnPareja.scheduleDailyNotification();
+  } else scheduleWebNotification();
+}
 
 /* ---------- Configuración ---------- */
 // Nombre: se precarga el guardado y se guarda al escribirlo.
@@ -1622,7 +1587,7 @@ document.getElementById("updateBtn").addEventListener("click", function () {
 document.getElementById("infoConfigBtn").addEventListener("click", function () {
   if (window.EnPareja && window.EnPareja.showInfo) { window.EnPareja.showInfo(); return; }
   var msg = document.getElementById("infoMsg");
-  msg.textContent = "Novedades de esta debug: vincular dispositivos, sala automática del día, "
+  msg.textContent = "Novedades de esta debug: sin modo manual, «Responder cuestionario» en Jugar con cuenta regresiva tras responder, y notificación a medianoche."
     + "Jugar inhabilitado tras completar, desvincular e interfaz por pestañas "
     + "(Inicio, Guía, Jugar, Configuración). Seguridad: respuestas y nombres cifrados de "
     + "extremo a extremo con ChaCha20-Poly1305; código de sala de 8 caracteres; sin cuentas.";
