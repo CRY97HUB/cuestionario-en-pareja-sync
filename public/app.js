@@ -410,6 +410,13 @@ async function restoreRoom() {
     playerId: playerId, nameCipher: nameCipher, salt: salt, date: date,
     themeIndex: parseInt(themeIndex, 10)
   };
+  // Si el historial ya tiene el resultado de hoy, la partida se
+  // completó: no se recrea una sala nueva en solitario tras un
+  // reinicio (la marca de Terminar pudo no llegar a guardarse).
+  try {
+    var hist = JSON.parse(localStorage.getItem("cq-history") || "[]");
+    if (hist.some(function (h) { return h.date === date; })) body.doneToday = true;
+  } catch (e) {}
   var mine = localStorage.getItem("cq-my-answers");
   if (mine && localStorage.getItem("cq-submitted")) body.answers = mine;
   try {
@@ -422,7 +429,13 @@ async function restoreRoom() {
     saveRoomLocal(r);
     try { await ensureRoomKey(r.code, r.salt); } catch (e) {}
     return r;
-  } catch (e) { return null; }
+  } catch (e) {
+    if (/ya se cerró|ya terminaste hoy/.test(e.message)) {
+      try { localStorage.setItem("cq-done-date", date); } catch (e2) {}
+      clearRoomLocal();
+    }
+    return null;
+  }
 }
 
 /* ---------- Cargar preguntas de hoy desde el servidor ----------
