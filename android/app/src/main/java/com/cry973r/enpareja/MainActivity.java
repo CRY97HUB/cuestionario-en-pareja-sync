@@ -9,6 +9,7 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.widget.Button;
 import android.widget.FrameLayout;
+import android.widget.ImageView;
 import android.widget.ProgressBar;
 import android.widget.TextView;
 import android.view.Gravity;
@@ -149,12 +150,12 @@ public class MainActivity extends Activity {
         loadingView.setLayoutParams(new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.MATCH_PARENT));
-        TextView hearts = new TextView(this);
-        hearts.setText("♥ ♥");
-        hearts.setTextSize(44);
-        hearts.setTextColor(Color.parseColor("#ff6b9d"));
-        hearts.setGravity(Gravity.CENTER);
-        loadingView.addView(hearts);
+        // Logo propio de la app, fundido con el fondo oscuro.
+        ImageView logo = new ImageView(this);
+        logo.setImageResource(R.drawable.ic_launcher_foreground);
+        LinearLayout.LayoutParams logoParams = new LinearLayout.LayoutParams(420, 420);
+        logoParams.gravity = Gravity.CENTER_HORIZONTAL;
+        loadingView.addView(logo, logoParams);
         TextView label = new TextView(this);
         label.setText("Cargando");
         label.setTextSize(22);
