@@ -57,8 +57,8 @@ app.use((req, res, next) => {
     "Content-Security-Policy",
     "default-src 'self'; " +
     "script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; " +
-    "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; " +
-    "font-src 'self' https://fonts.gstatic.com; " +
+    "style-src 'self' 'unsafe-inline'; " +
+    "font-src 'self'; " +
     "img-src 'self' data:; " +
     "connect-src 'self'; " +
     "frame-ancestors 'none'; " +
@@ -213,6 +213,13 @@ setInterval(() => {
 const MAX_FAILS = 3;
 const BLOCK_MS = 15 * 60 * 1000; // 15 minutos
 const failsByIp = new Map(); // ip -> { fails, blockedUntil }
+
+// El playerId viaja en cabecera (x-player-id), no en la URL, para
+// que la credencial no quede en registros. Se acepta también en la
+// consulta por compatibilidad con páginas ya abiertas.
+function playerIdOf(req) {
+  return req.get("x-player-id") || req.query.playerId;
+}
 
 function clientIp(req) {
   return req.ip || "desconocida";
@@ -390,7 +397,7 @@ app.get("/api/rooms/:code", (req, res) => {
 app.get("/api/rooms/:code/questions", (req, res) => {
   const room = getRoom(req.params.code);
   if (!room) return res.status(404).json({ error: "Esa sala no existe o ya caducó." });
-  const me = room.players.find((p) => p.id === req.query.playerId);
+  const me = room.players.find((p) => p.id === playerIdOf(req));
   if (!me) return res.status(403).json({ error: "No perteneces a esta sala." });
   const theme = themeForRoom(room);
   res.json({ code: room.code, date: room.date, themeIndex: room.themeIndex, themeName: theme.name, questions: theme.questions });
@@ -458,7 +465,7 @@ app.post("/api/rooms/:code/leave", (req, res) => {
   res.json({ ok: true });
 });
 
-// Comparativa: solo cuando ambos respondieron. ?playerId=...
+// Comparativa: solo cuando ambos respondieron. playerId en cabecera.
 // El servidor NO descifra las respuestas (cifrado de extremo a
 // extremo): devuelve los dos textos cifrados y cada teléfono los
 // descifra con la clave de la sala y calcula la comparativa en
@@ -466,7 +473,7 @@ app.post("/api/rooms/:code/leave", (req, res) => {
 app.get("/api/rooms/:code/compare", (req, res) => {
   const room = getRoom(req.params.code);
   if (!room) return res.status(404).json({ error: "Esa sala no existe o ya caducó." });
-  const me = room.players.find((p) => p.id === req.query.playerId);
+  const me = room.players.find((p) => p.id === playerIdOf(req));
   if (!me) return res.status(403).json({ error: "No perteneces a esta sala." });
   if (!room.players.every((p) => p.answers !== null)) {
     return res.status(409).json({ error: "Todavía falta que responda tu pareja.", ...roomState(room) });
