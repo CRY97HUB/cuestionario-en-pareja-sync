@@ -119,7 +119,7 @@ function loadLocalCompare() {
 // Juega una sala entera con dos jugadores y devuelve la comparativa local.
 async function playRoom(room, join, ansA, ansB, fns, state) {
   const key = deriveKey(room.code, room.salt);
-  const qA = await api("/api/rooms/" + encodeURIComponent(room.code) + "/questions?playerId=" + encodeURIComponent(room.playerId));
+  const qA = await api("/api/rooms/" + encodeURIComponent(room.code) + "/questions", { headers: { "x-player-id": room.playerId } });
   const qB = await api("/api/rooms/" + encodeURIComponent(room.code) + "/questions?playerId=" + encodeURIComponent(join.playerId));
   if (qA.themeName !== qB.themeName || qA.questions.length !== 10) {
     throw new Error("las preguntas de la sala no coinciden");
@@ -128,7 +128,7 @@ async function playRoom(room, join, ansA, ansB, fns, state) {
   const st1 = await sendAnswers(room.code, room.playerId, qA.themeIndex, encrypt(key, ansA));
   const st2 = await sendAnswers(room.code, join.playerId, qB.themeIndex, encrypt(key, ansB));
   if (st2.bothDone) completions++; // la sala se completa aquí, una sola vez
-  const cmp = await api("/api/rooms/" + encodeURIComponent(room.code) + "/compare?playerId=" + encodeURIComponent(room.playerId));
+  const cmp = await api("/api/rooms/" + encodeURIComponent(room.code) + "/compare", { headers: { "x-player-id": room.playerId } });
   const decA = decrypt(key, cmp.myCipher);
   const decB = decrypt(key, cmp.partnerCipher);
   return {
