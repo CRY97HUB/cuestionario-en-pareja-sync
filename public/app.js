@@ -945,7 +945,7 @@ function renderWait(st) {
     var mid = document.createElement("div");
     var nm = document.createElement("div"); nm.className = "w-name"; nm.textContent = "Tu pareja";
     var stt = document.createElement("div"); stt.className = "w-state";
-    stt.textContent = "Aún no se unió a la sala. Comparte el código " + state.code + ".";
+    stt.textContent = "Aún no entró. Cuando tu pareja toque «Responder cuestionario», aparecerá aquí.";
     mid.appendChild(nm); mid.appendChild(stt);
     row.appendChild(av); row.appendChild(mid);
     list.appendChild(row);
