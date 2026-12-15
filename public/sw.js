@@ -5,7 +5,7 @@
  * vieja guardada. La caché solo es un respaldo para abrir la
  * página si la red falla. La API nunca se cachea: las salas
  * siempre van contra el servidor. */
-const CACHE = "cuestionario-v2";
+const CACHE = "cuestionario-v4";
 const SHELL = ["/", "/app.css", "/app.js", "/manifest.json", "/icon-192.png", "/icon-512.png"];
 
 self.addEventListener("install", (event) => {
@@ -34,5 +34,15 @@ self.addEventListener("fetch", (event) => {
         return res;
       })
       .catch(() => caches.match(event.request).then((hit) => hit || caches.match("/")))
+  );
+});
+
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close();
+  event.waitUntil(
+    clients.matchAll({ type: "window", includeUncontrolled: true }).then((list) => {
+      for (const c of list) if ("focus" in c) return c.focus();
+      return clients.openWindow("/");
+    })
   );
 });

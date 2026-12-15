@@ -9,7 +9,7 @@
     <link rel="apple-touch-icon" href="icon-192.png" />
     <link rel="manifest" href="manifest.json" />
     <title>Cuestionario en pareja · Sala sincronizada</title>
-    <link rel="stylesheet" href="app.css" />
+    <link rel="stylesheet" href="app.css?v=v14" />
   </head>
   <body>
     <!-- Tarjeta de medianoche: solo se muestra cuando hoy no hay tema. -->
@@ -22,56 +22,43 @@
       </div>
     </div>
     <div class="wrap">
-      <header class="day-head">
-        <div class="day-meta">
-          <span class="chip pink" id="dateChip">Hoy</span>
-          <span class="chip">Tema del día · <strong id="themeName">…</strong></span>
-          <span class="chip">Próximo cuestionario en <strong id="countdown">--:--:--</strong></span>
-          <button class="info-btn" id="infoBtn" aria-label="Información">i</button>
-        </div>
-        <h1>El cuestionario de hoy, en pareja</h1>
-        <p>Diez preguntas para responder cada uno en su propio teléfono. Cuando los dos terminen, la comparación aparece sola, sin intercambiar códigos.</p>
-      </header>
 
-      <!-- ============ Pantalla 1: sala ============ -->
-      <div id="roomScreen">
-        <div class="how">
-          <h2>Cómo se juega entre dos teléfonos</h2>
-          <ol class="steps">
-            <li><span class="step-n">1</span><p><strong>Uno crea la sala</strong> y comparte el código o el enlace con su pareja.</p></li>
-            <li><span class="step-n">2</span><p><strong>Cada quien responde</strong> en su teléfono: 1 o 2 respuestas por pregunta, o <strong>Depende</strong>.</p></li>
-            <li><span class="step-n">3</span><p><strong>La comparación aparece sola</strong> en cuanto los dos terminan. Sin pegar códigos.</p></li>
-            <li><span class="step-n">4</span><p><strong>Si se te cierra la pestaña</strong>, vuelve a entrar y retomas tu lugar —no el de tu pareja— con tus respuestas marcadas guardadas.</p></li>
-          </ol>
-        </div>
+    <nav class="tab-bar" role="tablist" aria-label="Secciones">
+      <button class="tab-btn active" id="tabBtn-inicio" data-tab="inicio" role="tab" aria-selected="true">Inicio</button>
+      <button class="tab-btn" id="tabBtn-jugar" data-tab="jugar" role="tab" aria-selected="false">Jugar</button>
+      <button class="tab-btn" id="tabBtn-config" data-tab="config" role="tab" aria-selected="false">Configuración</button>
+    </nav>
 
-        <section class="panel panel-flush">
-          <h2>Tu nombre</h2>
-          <p class="sub">Así te verá tu pareja en la sala.</p>
-          <input class="text-input" id="nameInput" type="text" maxlength="30" placeholder="Escribe tu nombre…" autocomplete="off" />
+      <!-- ============ Pestaña: Inicio ============ -->
+      <div class="tab-panel" id="tab-inicio" role="tabpanel" aria-label="Inicio">
 
-          <div class="btn-row">
-            <button class="btn" id="createBtn">Crear sala</button>
+        <!-- Sin vincular, este panel es lo primero de Inicio
+             (lo mueve refreshLinkUI en app.js). -->
+        <section class="panel" id="linkPanel">
+          <h2>Vincular dispositivos</h2>
+          <p class="sub" id="linkStatus">Vincula este teléfono con el de tu pareja una sola vez y la sala de cada día se abrirá sola, sin teclear códigos.</p>
+          <div class="btn-row two" id="linkActionsRow">
+            <button class="btn" id="linkCreateBtn">Crear código</button>
+            <button class="btn ghost" id="linkRedeemToggleBtn">Ingresar código</button>
           </div>
-
-          <div class="divider">o únete con un código</div>
-          <label class="field-label" for="codeInput">Código de la sala</label>
-          <input class="text-input code" id="codeInput" type="text" maxlength="8" placeholder="8 caracteres" autocomplete="off" autocapitalize="off" spellcheck="false" />
-          <div class="btn-row">
-            <button class="btn ghost" id="joinBtn">Unirme a la sala</button>
+          <div class="code-box hidden" id="linkCodeBox">
+            <div class="code-label">Código de vinculación (caduca en 10 minutos)</div>
+            <div class="code" id="linkCode">—</div>
+            <div class="btn-row">
+              <a class="btn wa" id="linkWaBtn" href="#" target="_blank" rel="noopener">Enviar por WhatsApp</a>
+            </div>
           </div>
-          <p class="msg" id="roomMsg"></p>
-          <div class="divider">Restaurar sala</div>
-          <p class="sub">Si el servicio se reinició y tu sala de hoy desapareció, escribe aquí su código para restaurarla desde este teléfono. No se restaura sola.</p>
-          <label class="field-label" for="restoreCodeInput">Código de la sala a restaurar</label>
-          <input class="text-input code" id="restoreCodeInput" type="text" maxlength="8" placeholder="8 caracteres" autocomplete="off" autocapitalize="off" spellcheck="false" />
-          <div class="btn-row">
-            <button class="btn ghost" id="restoreBtn">Restaurar sala</button>
+          <div class="hidden" id="linkRedeemBox">
+            <label class="field-label" for="linkCodeInput">Código de vinculación de tu pareja</label>
+            <input class="text-input code" id="linkCodeInput" type="text" maxlength="8" placeholder="8 caracteres" autocomplete="off" autocapitalize="off" spellcheck="false" />
+            <div class="btn-row">
+              <button class="btn" id="linkRedeemBtn">Vincular</button>
+            </div>
           </div>
-          <p class="msg" id="restoreMsg"></p>
-          <div class="btn-row hidden" id="installRow">
-            <button class="btn ghost" id="installBtn">Instalar la app en este teléfono</button>
+          <div class="btn-row hidden" id="unlinkRow">
+            <button class="btn ghost" id="unlinkBtn">Desvincular este teléfono</button>
           </div>
+          <p class="msg" id="linkMsg"></p>
         </section>
 
         <section class="panel hidden" id="recoverStreakPanel">
@@ -90,90 +77,170 @@
           <h2>Su racha</h2>
           <p class="streak-big" id="streakLine"></p>
           <div id="historyList"></div>
-          <div class="btn-row">
-            <button class="btn ghost" id="clearHistoryBtn">Borrar historial</button>
+        </section>
+      </div>
+
+
+      <!-- ============ Pestaña: Jugar ============ -->
+      <div class="tab-panel hidden" id="tab-jugar" role="tabpanel" aria-label="Jugar">
+      <header class="day-head">
+        <div class="day-meta">
+          <span class="chip pink" id="dateChip">Hoy</span>
+          <span class="chip">Tema del día · <strong id="themeName">…</strong></span>
+          <span class="chip">Próximo cuestionario en <strong id="countdown">--:--:--</strong></span>
+        </div>
+        <h1>El cuestionario de hoy, en pareja</h1>
+        <p>Diez preguntas para responder cada uno en su propio teléfono. Cuando los dos terminen, la comparación aparece sola, sin intercambiar códigos.</p>
+      </header>
+        <div id="roomScreen">
+          <section class="panel panel-flush">
+            <h2>Cuestionario de hoy</h2>
+            <p class="sub">Al estar vinculados, la sala de hoy se abre sola en los dos teléfonos.</p>
+            <div class="btn-row">
+              <button class="btn" id="playBtn" disabled>Responder cuestionario</button>
+            </div>
+            <p class="sub" id="playNote"></p>
+            <p class="sub hidden" id="playCountdown">Próximo cuestionario disponible en <strong id="playCountdownTime">--:--:--</strong></p>
+            <p class="msg" id="roomMsg"></p>
+          </section>
+        </div>
+
+        <!-- Cuestionario -->
+        <div id="quizScreen" class="hidden">
+          <div class="progress-row">
+            <h2>Preguntas de hoy</h2>
+            <span class="progress-count" id="progressCount">0 de 10</span>
+          </div>
+          <div class="bar" aria-hidden="true"><i id="progressBar"></i></div>
+          <div id="quiz"></div>
+          <div class="finish-zone">
+            <button class="btn" id="finishBtn" disabled>Enviar mis respuestas</button>
+            <p class="finish-note" id="finishNote">Responde las 10 preguntas para enviar.</p>
+          </div>
+          <p class="msg" id="sendMsg"></p>
+        </div>
+
+        <!-- Esperando -->
+        <section class="panel hidden" id="waitScreen">
+          <h2>Respuestas enviadas</h2>
+          <p class="sub">En cuanto tu pareja termine, la comparación aparecerá sola aquí.</p>
+          <div class="spinner" aria-hidden="true"></div>
+          <div id="waitList"></div>
+          <p class="msg" id="waitMsg"></p>
+        </section>
+
+        <!-- Resultados: sin cambios; se sale solo con Terminar. -->
+        <section class="hidden" id="resultsSection">
+          <div class="finish-banner hidden" id="finishBanner">¡Tu pareja terminó! Aquí está la comparativa.</div>
+          <div class="panel panel-results">
+            <div class="score-head">
+              <div class="score-big"><span id="scoreNum">0</span> de 10</div>
+              <p class="score-sub" id="scoreText">coincidencias en total</p>
+              <div class="score-tags">
+                <span class="tag perfect" id="tagPerfect">0 perfectas</span>
+                <span class="tag partial" id="tagPartial">0 parciales</span>
+                <span class="tag none" id="tagNone">0 sin coincidencia</span>
+              </div>
+            </div>
+          </div>
+          <div id="results"></div>
+          <div class="finish-zone">
+            <a class="btn wa" id="shareScoreBtn" href="#" target="_blank" rel="noopener">Compartir puntuación por WhatsApp</a>
+            <div class="btn-row">
+              <button class="btn" id="shareImageBtn">Compartir resultados como imagen</button>
+              <button class="btn" id="saveImageBtn">Guardar resultados en imagen</button>
+            </div>
+            <div class="btn-row">
+              <button class="btn" id="doneBtn">Terminar</button>
+            </div>
+            <p class="finish-note">Tu resultado se queda aquí hasta que pulses Terminar.</p>
           </div>
         </section>
       </div>
 
-      <!-- ============ Pantalla 2: compartir código de sala ============ -->
-      <section class="panel hidden" id="shareScreen">
-        <h2>Tu sala está lista</h2>
-        <p class="sub">Comparte este código o el enlace con tu pareja para que se una desde su teléfono.</p>
-        <div class="code-box">
-          <div class="code-label">Código de la sala</div>
-          <div class="code" id="roomCode">—</div>
-        </div>
-        <div class="btn-row two">
-          <button class="btn ghost" id="copyCodeBtn">Copiar código</button>
-          <a class="btn wa" id="waBtn" href="#" target="_blank" rel="noopener">Enviar por WhatsApp</a>
-        </div>
-        <p class="msg" id="copyMsg"></p>
-        <div class="btn-row">
-          <button class="btn" id="startBtn">Empezar a responder</button>
-        </div>
-      </section>
+      <!-- ============ Pestaña: Configuración ============ -->
+      <div class="tab-panel hidden" id="tab-config" role="tabpanel" aria-label="Configuración">
+        <section class="panel panel-flush">
+          <h2>Tu nombre</h2>
+          <p class="sub">Así te verá tu pareja en la sala.</p>
+          <input class="text-input" id="nameInput" type="text" maxlength="30" placeholder="Escribe tu nombre…" autocomplete="off" />
+        </section>
 
-      <!-- ============ Pantalla 3: cuestionario ============ -->
-      <div id="quizScreen" class="hidden">
-        <div class="progress-row">
-          <h2>Preguntas de hoy</h2>
-          <span class="progress-count" id="progressCount">0 de 10</span>
+        <section class="panel">
+          <h2>Actualizaciones</h2>
+          <p class="sub">Comprueba si hay una versión nueva de la app.</p>
+          <div class="btn-row">
+            <button class="btn ghost" id="updateBtn">Buscar actualizaciones</button>
+          </div>
+          <p class="msg" id="updateMsg"></p>
+          <div class="btn-row hidden" id="installRow">
+            <button class="btn ghost" id="installBtn">Instalar la app en este teléfono</button>
+          </div>
+        </section>
+
+        <section class="panel">
+          <h2>Notificaciones</h2>
+          <p class="sub">Aviso cuando el nuevo cuestionario esté disponible para responder, a medianoche hora de Cuba.</p>
+          <label class="switch-row">
+            <span>Notificaciones diarias</span>
+            <input type="checkbox" id="notifySwitch" role="switch" aria-label="Notificaciones diarias" />
+            <span class="switch-track"><span class="switch-thumb"></span></span>
+          </label>
+          <p class="msg" id="notifyMsg"></p>
+        </section>
+
+        <section class="panel">
+          <h2>Historial</h2>
+          <p class="sub">Tu racha y tus resultados viven solo en este teléfono. Borrarlos no toca los de tu pareja.</p>
+          <div class="btn-row">
+            <button class="btn ghost" id="clearHistoryBtn">Borrar historial</button>
+          </div>
+        </section>
+
+        <section class="panel">
+          <h2>Guía</h2>
+          <p class="sub">Cómo se juega entre dos teléfonos.</p>
+          <div class="btn-row">
+            <button class="btn ghost" id="guideConfigBtn">Ver Guía</button>
+          </div>
+          <div class="guide-overlay hidden" id="guideBox" role="dialog" aria-modal="true"><div class="guide-card">
+        <div class="how">
+          <h2>Cómo se juega entre dos teléfonos</h2>
+          <ol class="steps">
+            <li><span class="step-n">1</span><p><strong>Vinculen sus dispositivos una sola vez</strong> desde Inicio: uno toca «Crear código» y el otro «Ingresar código» con ese código, antes de que caduque en 10 minutos.</p></li>
+            <li><span class="step-n">2</span><p><strong>Cada día, en la pestaña Jugar toquen «Responder cuestionario».</strong> La sala de hoy se abre sola en los dos teléfonos, sin teclear códigos. El tema cambia a medianoche, hora de Cuba.</p></li>
+            <li><span class="step-n">3</span><p><strong>Cada quien responde en su teléfono:</strong> 1 o 2 respuestas por pregunta, o <strong>Depende</strong>. Son 10 preguntas y el avance se guarda en el teléfono.</p></li>
+            <li><span class="step-n">4</span><p><strong>La comparación aparece sola</strong> en cuanto los dos terminan. Se queda en pantalla hasta que pulsen <strong>Terminar</strong>; la sala se cierra cuando los dos lo pulsan o a los 10 minutos.</p></li>
+            <li><span class="step-n">5</span><p><strong>Si ya respondieron hoy</strong>, el botón queda inhabilitado y verán la cuenta regresiva para el próximo cuestionario.</p></li>
+            <li><span class="step-n">6</span><p><strong>Activen las notificaciones</strong> en Configuración y la app les avisará cuando el nuevo cuestionario esté disponible.</p></li>
+          </ol>
         </div>
-        <div class="bar" aria-hidden="true"><i id="progressBar"></i></div>
-        <div id="quiz"></div>
-        <div class="finish-zone">
-          <button class="btn" id="finishBtn" disabled>Enviar mis respuestas</button>
-          <p class="finish-note" id="finishNote">Responde las 10 preguntas para enviar.</p>
-        </div>
-        <p class="msg" id="sendMsg"></p>
+          <div class="btn-row"><button class="btn" id="guideCloseBtn">Cerrar</button></div>
+          </div></div>
+        </section>
+
+        <section class="panel">
+          <h2>Información</h2>
+          <p class="sub">Novedades de esta versión y notas de seguridad.</p>
+          <div class="btn-row">
+            <button class="btn ghost" id="infoConfigBtn">Información y novedades</button>
+          </div>
+          <p class="msg" id="infoMsg"></p>
+        </section>
       </div>
-
-      <!-- ============ Pantalla 4: esperando ============ -->
-      <section class="panel hidden" id="waitScreen">
-        <h2>Respuestas enviadas</h2>
-        <p class="sub">En cuanto tu pareja termine, la comparación aparecerá sola aquí.</p>
-        <div class="spinner" aria-hidden="true"></div>
-        <div id="waitList"></div>
-        <p class="msg" id="waitMsg"></p>
-      </section>
-
-      <!-- ============ Pantalla 5: resultados ============ -->
-      <section class="hidden" id="resultsSection">
-        <div class="finish-banner hidden" id="finishBanner">¡Tu pareja terminó! Aquí está la comparativa.</div>
-        <div class="panel panel-results">
-          <div class="score-head">
-            <div class="score-big"><span id="scoreNum">0</span> de 10</div>
-            <p class="score-sub" id="scoreText">coincidencias en total</p>
-            <div class="score-tags">
-              <span class="tag perfect" id="tagPerfect">0 perfectas</span>
-              <span class="tag partial" id="tagPartial">0 parciales</span>
-              <span class="tag none" id="tagNone">0 sin coincidencia</span>
-            </div>
-          </div>
-        </div>
-        <div id="results"></div>
-        <div class="finish-zone">
-          <a class="btn wa" id="shareScoreBtn" href="#" target="_blank" rel="noopener">Compartir puntuación por WhatsApp</a>
-          <div class="btn-row">
-            <button class="btn" id="shareImageBtn">Compartir resultados como imagen</button>
-            <button class="btn" id="saveImageBtn">Guardar resultados en imagen</button>
-          </div>
-          <div class="btn-row">
-            <button class="btn" id="doneBtn">Terminar</button>
-          </div>
-          <p class="finish-note">Tu resultado se queda aquí hasta que pulses Terminar.</p>
-        </div>
-      </section>
 
       <footer>Un cuestionario nuevo cada día. La sala se cierra cuando los dos pulsan Terminar o a los 10 minutos de la comparativa; si se abandona, caduca a las 24 horas y nada queda guardado en ningún servidor después.</footer>
     </div>
+
+    <!-- Barra de pestañas: Inicio · Guía · Jugar · Configuración.
+         Durante una partida se bloquea salvo Jugar, para que de
+         la comparativa solo se salga con Terminar. -->
 
     <!-- libsodium (vendored): aporta ChaCha20-Poly1305, que el
          cifrado propio del navegador (WebCrypto) no incluye. Debe
          cargarse antes del script principal. -->
     <script src="libsodium.js"></script>
     <script src="libsodium-wrappers.js"></script>
-    <script src="app.js"></script>
+    <script src="app.js?v=v14"></script>
   </body>
 </html>
