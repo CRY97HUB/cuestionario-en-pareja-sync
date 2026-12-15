@@ -474,9 +474,12 @@ async function restoreRoom(manualCode) {
   // Día ya completado en este teléfono: la sala no se recrea.
   if (localStorage.getItem("cq-done-date") === cubaTodayStrLocal()) return null;
   var code = localStorage.getItem("cq-room");
-  // Restaurar nunca es automático: hay que escribir el código
-  // en el apartado «Restaurar sala» y debe coincidir con el guardado.
-  if (!manualCode || manualCode !== code) return null;
+  // Sin vincular, restaurar exige escribir el código guardado.
+  // Vinculado, la sala automática se reconstruye sola tras un
+  // reinicio del servidor, con las respuestas guardadas.
+  var linked = !!localStorage.getItem("cq-link-secret");
+  if (!linked && (!manualCode || manualCode !== code)) return null;
+  if (manualCode && manualCode !== code) return null;
   var playerId = localStorage.getItem("cq-player");
   var name = localStorage.getItem("cq-name");
   var nameCipher = localStorage.getItem("cq-name-cipher");
