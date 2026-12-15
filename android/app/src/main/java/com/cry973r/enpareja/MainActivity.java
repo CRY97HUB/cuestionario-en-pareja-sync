@@ -38,7 +38,7 @@ public class MainActivity extends Activity {
     private static final String SERVICE_URL =
             "https://cuestionario-en-pareja-debug.onrender.com";
     private static final String SERVICE_HOST =
-            "cuestionario-en-pareja-sync.onrender.com";
+            "cuestionario-en-pareja-debug.onrender.com";
 
     private WebView webView;
     private LinearLayout loadingView;
