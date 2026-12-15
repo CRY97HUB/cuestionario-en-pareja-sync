@@ -381,5 +381,5 @@ body[data-season="navidad"] .tab-bar {
 .guide-card{background:#1e1832;border:1px solid var(--pink);border-radius:22px;padding:20px;max-height:86vh;overflow:auto;box-shadow:0 0 24px rgba(240,86,143,.35)}
 
 .tab-bar{position:sticky}
-.tab-cat{position:absolute;top:-22px;left:0;font-size:20px;animation:catwalk 18s linear infinite alternate;pointer-events:none;z-index:46}
-@keyframes catwalk{from{left:2%;transform:scaleX(1)}49%{transform:scaleX(1)}50%{left:92%;transform:scaleX(-1)}99%{transform:scaleX(-1)}to{left:2%;transform:scaleX(1)}}
+.tab-cat{position:absolute;top:-24px;left:46%;font-size:22px;animation:catstep .45s ease-in-out infinite alternate;pointer-events:none;z-index:46}
+@keyframes catstep{from{transform:translateY(0) rotate(-4deg)}to{transform:translateY(-3px) rotate(4deg)}}
