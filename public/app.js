@@ -911,10 +911,9 @@ async function pollOnce() {
         if (r.bothDone) await finishWait();
         return;
       }
-      waitMsg.textContent = "Tu sala ya no está en el servidor (pudo reiniciarse). Vuelve a la pestaña Jugar y toca «Responder cuestionario» para abrirla de nuevo.";
-      waitMsg.className = "msg err";
-      stopPolling();
-      return;
+      waitMsg.textContent = "La sala se está reconstruyendo tras un reinicio del servidor; espera unos segundos…";
+      waitMsg.className = "msg";
+      return; // se sigue sondeando: al volver la sala, se recupera sola
     }
     waitMsg.textContent = e.message;
     waitMsg.className = "msg err";
