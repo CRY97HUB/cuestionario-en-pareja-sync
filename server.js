@@ -307,6 +307,7 @@ function clearFails(ip) {
 const RATE_LIMITS = {
   createRoom: { max: 10, windowMs: 60 * 60 * 1000 },
   sendAnswers: { max: 20, windowMs: 60 * 60 * 1000 },
+  linkCreate: { max: 10, windowMs: 60 * 60 * 1000 },
 };
 const rateByIp = new Map(); // "ip:clave" -> { count, resetAt }
 function rateLimited(ip, key) {
@@ -702,6 +703,136 @@ app.post("/api/rooms/:code/restore", (req, res) => {
     players: st.players, bothDone: st.bothDone, restored: created,
   });
 });
+
+/* ---------- Vinculación de dispositivos (debug 1.4) ----------
+ * Intercambio X25519 efímero: cada teléfono genera su par de
+ * claves y el servidor solo hace de relevo de las claves
+ * PÚBLICAS. El secreto compartido se deriva en cada teléfono
+ * (Diffie-Hellman) y nunca viaja ni queda en el servidor, ni
+ * siquiera durante el canje. El código temporal (8 caracteres)
+ * caduca a los 10 minutos y es de un solo uso; el vínculo
+ * establecido no caduca porque el secreto vive en los teléfonos.
+ * Compromiso honesto: quien conozca el código temporal dentro
+ * de su ventana podría canjearlo antes que la pareja (mitigado
+ * con caducidad corta, un solo uso y límite de 3 fallos por IP),
+ * y un servidor malicioso podría sustituir claves públicas
+ * (ataque MITM clásico sin verificación fuera de banda); para
+ * el alcance de esta app se acepta y se documenta. */
+const LINK_TTL_MS = 10 * 60 * 1000;
+const linkCodes = new Map(); // code -> {creatorPublicKey, partnerPublicKey, creatorTokenHash, expiresAt}
+function validPublicKey(v) {
+  return typeof v === "string" && /^[A-Za-z0-9+/]+={0,2}$/.test(v)
+    && Buffer.from(v, "base64").length === 32;
+}
+function pruneLinkCodes() {
+  const now = Date.now();
+  for (const [code, rec] of linkCodes) if (now >= rec.expiresAt) linkCodes.delete(code);
+}
+app.post("/api/link", (req, res) => {
+  if (rateLimited(clientIp(req), "linkCreate")) {
+    return res.status(429).json({ error: "Demasiados intentos. Espera un rato antes de crear otro código." });
+  }
+  const publicKey = req.body && req.body.publicKey;
+  if (!validPublicKey(publicKey)) return res.status(400).json({ error: "Clave pública no válida." });
+  pruneLinkCodes();
+  let code = makeCode();
+  while (linkCodes.has(code) || rooms.has(code)) code = makeCode();
+  const creatorToken = crypto.randomBytes(24).toString("base64url");
+  const expiresAt = Date.now() + LINK_TTL_MS;
+  linkCodes.set(code, {
+    creatorPublicKey: publicKey,
+    partnerPublicKey: null,
+    creatorTokenHash: crypto.createHash("sha256").update(creatorToken).digest("hex"),
+    expiresAt,
+  });
+  res.json({ code, creatorToken, expiresAt });
+});
+app.post("/api/link/:code/redeem", (req, res) => {
+  const ip = clientIp(req);
+  if (isBlocked(ip)) return res.status(429).json({ error: "Demasiados intentos fallidos. Espera 15 minutos antes de volver a intentarlo." });
+  pruneLinkCodes();
+  const rec = linkCodes.get(String(req.params.code));
+  if (!rec) {
+    const r = recordFail(ip);
+    if (r.fails >= MAX_FAILS) return res.status(429).json({ error: "Demasiados intentos fallidos. Espera 15 minutos antes de volver a intentarlo." });
+    return res.status(404).json({ error: "Ese código de vinculación no existe o ya caducó. Pide uno nuevo a tu pareja." });
+  }
+  if (rec.partnerPublicKey) return res.status(409).json({ error: "Ese código ya se usó. Pide uno nuevo a tu pareja." });
+  const publicKey = req.body && req.body.publicKey;
+  if (!validPublicKey(publicKey)) return res.status(400).json({ error: "Clave pública no válida." });
+  rec.partnerPublicKey = publicKey;
+  clearFails(ip);
+  res.json({ partnerPublicKey: rec.creatorPublicKey });
+});
+app.post("/api/link/:code/status", (req, res) => {
+  pruneLinkCodes();
+  const rec = linkCodes.get(String(req.params.code));
+  if (!rec) return res.status(404).json({ error: "Ese código de vinculación ya caducó." });
+  const token = String((req.body && req.body.creatorToken) || "");
+  const hash = crypto.createHash("sha256").update(token).digest("hex");
+  if (!crypto.timingSafeEqual(Buffer.from(hash), Buffer.from(rec.creatorTokenHash))) {
+    return res.status(403).json({ error: "No eres quien creó este código." });
+  }
+  if (!rec.partnerPublicKey) return res.json({ linked: false, expiresAt: rec.expiresAt });
+  const partnerPublicKey = rec.partnerPublicKey;
+  linkCodes.delete(String(req.params.code)); // un solo uso: se borra al entregar
+  res.json({ linked: true, partnerPublicKey });
+});
+
+/* ---------- Sala automática del día (debug 1.4) ----------
+ * Ambos teléfonos vinculados derivan el mismo código de sala y
+ * la misma sal desde el secreto compartido + fecha (Cuba UTC-4),
+ * y entran aquí sin teclear: el primero crea, el segundo se une.
+ * El servidor no conoce el secreto; solo ve código, sal pública
+ * y playerId derivado en el teléfono. Si la sala ya se cerró hoy
+ * responde 410 y no se recrea. */
+app.post("/api/rooms/auto", (req, res) => {
+  const body = req.body || {};
+  const code = String(body.code || "");
+  const salt = String(body.salt || "");
+  const playerId = String(body.playerId || "");
+  if (code.length !== 8 || ![...code].every((c) => CODE_CHARS.indexOf(c) !== -1)) {
+    return res.status(400).json({ error: "Código de sala no válido." });
+  }
+  if (!/^[A-Za-z0-9+/]+={0,2}$/.test(salt) || Buffer.from(salt, "base64").length !== 16) {
+    return res.status(400).json({ error: "Sal de la sala no válida." });
+  }
+  if (playerId.length < 8 || playerId.length > 64) {
+    return res.status(400).json({ error: "Jugador no válido." });
+  }
+  const info = todayInfo();
+  if (!info) return res.status(503).json({ error: "Hoy no hay cuestionario. El nuevo tema se activará a medianoche." });
+  pruneClosedRooms();
+  if (closedRooms.has(code)) return res.status(410).json({ error: "Ya terminaste hoy; esa sala ya se cerró." });
+  let room = getRoom(code);
+  let created = false;
+  if (!room) {
+    if (rateLimited(clientIp(req), "createRoom")) {
+      return res.status(429).json({ error: "Demasiados intentos. Espera un rato antes de volver a intentarlo." });
+    }
+    room = { code, salt, date: info.date, themeIndex: info.themeIndex,
+             createdAt: Date.now(), completedAt: null, players: [] };
+    rooms.set(code, room);
+    stats.roomsCreated += 1;
+    created = true;
+  } else if (room.salt !== salt || room.date !== info.date) {
+    return res.status(409).json({ error: "Esa sala ya no es la tuya. Usa el código manual." });
+  }
+  let me = room.players.find((p) => p.id === playerId);
+  if (!me) {
+    if (room.players.length >= 2) return res.status(409).json({ error: "Esa sala ya tiene dos personas." });
+    me = { id: playerId, nameCipher: null, answers: null, themeIndex: null, finished: false };
+    room.players.push(me);
+    if (!created) stats.roomsJoined += 1;
+  }
+  clearFails(clientIp(req));
+  const st = roomState(room);
+  res.json({ code: st.code, playerId: me.id, nameCipher: me.nameCipher, salt: st.salt,
+             date: st.date, themeIndex: st.themeIndex, themeName: st.themeName,
+             done: me.answers !== null, players: st.players, bothDone: st.bothDone,
+             created });
+});
+
 
 app.listen(PORT, () => {
   console.log("Cuestionario en pareja (sync) escuchando en el puerto " + PORT);
