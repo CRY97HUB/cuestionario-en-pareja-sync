@@ -160,7 +160,13 @@ setInterval(tickCountdown, 1000);
 
 /* ---------- Pestañas: Inicio · Jugar · Configuración ---------- */
 document.getElementById("guideConfigBtn").addEventListener("click", function () {
-  document.getElementById("guideBox").classList.toggle("hidden");
+  document.getElementById("guideBox").classList.remove("hidden");
+});
+document.getElementById("guideCloseBtn").addEventListener("click", function () {
+  document.getElementById("guideBox").classList.add("hidden");
+});
+document.getElementById("guideBox").addEventListener("click", function (e) {
+  if (e.target === this) this.classList.add("hidden");
 });
 var currentTab = "inicio";
 var tabsLocked = false;
