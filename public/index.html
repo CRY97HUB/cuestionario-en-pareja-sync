@@ -9,7 +9,7 @@
     <link rel="apple-touch-icon" href="icon-192.png" />
     <link rel="manifest" href="manifest.json" />
     <title>Cuestionario en pareja · Sala sincronizada</title>
-    <link rel="stylesheet" href="app.css?v=debug11" />
+    <link rel="stylesheet" href="app.css?v=debug12" />
   </head>
   <body>
     <!-- Tarjeta de medianoche: solo se muestra cuando hoy no hay tema. -->
@@ -25,7 +25,6 @@
 
     <nav class="tab-bar" role="tablist" aria-label="Secciones">
       <button class="tab-btn active" id="tabBtn-inicio" data-tab="inicio" role="tab" aria-selected="true">Inicio</button>
-      <button class="tab-btn" id="tabBtn-guia" data-tab="guia" role="tab" aria-selected="false">Guía</button>
       <button class="tab-btn" id="tabBtn-jugar" data-tab="jugar" role="tab" aria-selected="false">Jugar</button>
       <button class="tab-btn" id="tabBtn-config" data-tab="config" role="tab" aria-selected="false">Configuración</button>
     </nav>
@@ -81,20 +80,6 @@
         </section>
       </div>
 
-      <!-- ============ Pestaña: Guía ============ -->
-      <div class="tab-panel hidden" id="tab-guia" role="tabpanel" aria-label="Guía">
-        <div class="how">
-          <h2>Cómo se juega entre dos teléfonos</h2>
-          <ol class="steps">
-            <li><span class="step-n">1</span><p><strong>Vinculen sus dispositivos una sola vez</strong> desde Inicio: uno toca «Crear código» y el otro «Ingresar código» con ese código, antes de que caduque en 10 minutos.</p></li>
-            <li><span class="step-n">2</span><p><strong>Cada día, en la pestaña Jugar toquen «Responder cuestionario».</strong> La sala de hoy se abre sola en los dos teléfonos, sin teclear códigos. El tema cambia a medianoche, hora de Cuba.</p></li>
-            <li><span class="step-n">3</span><p><strong>Cada quien responde en su teléfono:</strong> 1 o 2 respuestas por pregunta, o <strong>Depende</strong>. Son 10 preguntas y el avance se guarda en el teléfono.</p></li>
-            <li><span class="step-n">4</span><p><strong>La comparación aparece sola</strong> en cuanto los dos terminan. Se queda en pantalla hasta que pulsen <strong>Terminar</strong>; la sala se cierra cuando los dos lo pulsan o a los 10 minutos.</p></li>
-            <li><span class="step-n">5</span><p><strong>Si ya respondieron hoy</strong>, el botón queda inhabilitado y verán la cuenta regresiva para el próximo cuestionario.</p></li>
-            <li><span class="step-n">6</span><p><strong>Activen las notificaciones</strong> en Configuración y la app les avisará cuando el nuevo cuestionario esté disponible.</p></li>
-          </ol>
-        </div>
-      </div>
 
       <!-- ============ Pestaña: Jugar ============ -->
       <div class="tab-panel hidden" id="tab-jugar" role="tabpanel" aria-label="Jugar">
@@ -213,6 +198,27 @@
         </section>
 
         <section class="panel">
+          <h2>Guía</h2>
+          <p class="sub">Cómo se juega entre dos teléfonos.</p>
+          <div class="btn-row">
+            <button class="btn ghost" id="guideConfigBtn">Guía</button>
+          </div>
+          <div class="hidden" id="guideBox">
+        <div class="how">
+          <h2>Cómo se juega entre dos teléfonos</h2>
+          <ol class="steps">
+            <li><span class="step-n">1</span><p><strong>Vinculen sus dispositivos una sola vez</strong> desde Inicio: uno toca «Crear código» y el otro «Ingresar código» con ese código, antes de que caduque en 10 minutos.</p></li>
+            <li><span class="step-n">2</span><p><strong>Cada día, en la pestaña Jugar toquen «Responder cuestionario».</strong> La sala de hoy se abre sola en los dos teléfonos, sin teclear códigos. El tema cambia a medianoche, hora de Cuba.</p></li>
+            <li><span class="step-n">3</span><p><strong>Cada quien responde en su teléfono:</strong> 1 o 2 respuestas por pregunta, o <strong>Depende</strong>. Son 10 preguntas y el avance se guarda en el teléfono.</p></li>
+            <li><span class="step-n">4</span><p><strong>La comparación aparece sola</strong> en cuanto los dos terminan. Se queda en pantalla hasta que pulsen <strong>Terminar</strong>; la sala se cierra cuando los dos lo pulsan o a los 10 minutos.</p></li>
+            <li><span class="step-n">5</span><p><strong>Si ya respondieron hoy</strong>, el botón queda inhabilitado y verán la cuenta regresiva para el próximo cuestionario.</p></li>
+            <li><span class="step-n">6</span><p><strong>Activen las notificaciones</strong> en Configuración y la app les avisará cuando el nuevo cuestionario esté disponible.</p></li>
+          </ol>
+        </div>
+          </div>
+        </section>
+
+        <section class="panel">
           <h2>Información</h2>
           <p class="sub">Novedades de esta versión y notas de seguridad.</p>
           <div class="btn-row">
@@ -234,6 +240,6 @@
          cargarse antes del script principal. -->
     <script src="libsodium.js"></script>
     <script src="libsodium-wrappers.js"></script>
-    <script src="app.js?v=debug11"></script>
+    <script src="app.js?v=debug12"></script>
   </body>
 </html>

@@ -158,12 +158,15 @@ function tickCountdown() {
 tickCountdown();
 setInterval(tickCountdown, 1000);
 
-/* ---------- Pestañas: Inicio · Guía · Jugar · Configuración ---------- */
+/* ---------- Pestañas: Inicio · Jugar · Configuración ---------- */
+document.getElementById("guideConfigBtn").addEventListener("click", function () {
+  document.getElementById("guideBox").classList.toggle("hidden");
+});
 var currentTab = "inicio";
 var tabsLocked = false;
 function activateTab(name) {
   currentTab = name;
-  ["inicio", "guia", "jugar", "config"].forEach(function (t) {
+  ["inicio", "jugar", "config"].forEach(function (t) {
     document.getElementById("tab-" + t).classList.toggle("hidden", t !== name);
     var btn = document.getElementById("tabBtn-" + t);
     btn.classList.toggle("active", t === name);
@@ -173,11 +176,11 @@ function activateTab(name) {
 }
 function setTabsLocked(locked) {
   tabsLocked = locked;
-  ["inicio", "guia", "config"].forEach(function (t) {
+  ["inicio", "config"].forEach(function (t) {
     document.getElementById("tabBtn-" + t).disabled = locked;
   });
 }
-["inicio", "guia", "jugar", "config"].forEach(function (t) {
+["inicio", "jugar", "config"].forEach(function (t) {
   document.getElementById("tabBtn-" + t).addEventListener("click", function () {
     if (tabsLocked && t !== "jugar") return;
     activateTab(t);
@@ -185,7 +188,7 @@ function setTabsLocked(locked) {
 });
 // Deslizar a izquierda/derecha cambia de pestaña.
 (function () {
-  var order = ["inicio", "guia", "jugar", "config"];
+  var order = ["inicio", "jugar", "config"];
   var startX = null, startY = null;
   document.addEventListener("touchstart", function (e) {
     var t = e.changedTouches[0];
