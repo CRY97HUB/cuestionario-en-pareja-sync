@@ -223,13 +223,15 @@ function show(id) {
     document.getElementById(s).classList.toggle("hidden", s !== id);
   });
   if (id === "roomScreen") {
+    // Fuera de partida: pestañas libres y de vuelta a Inicio.
     setTabsLocked(false);
     activateTab("inicio");
   } else if (id) {
-    // En partida las pestañas quedan libres (1.4.2): el borrador
-    // se guarda y volver a Jugar no pierde el avance.
+    // En partida (compartir, responder, esperar, comparativa):
+    // pestaña Jugar y resto bloqueado; de la comparativa solo
+    // se sale con Terminar, como siempre.
     activateTab("jugar");
-    setTabsLocked(false);
+    setTabsLocked(false); // 1.4.2: pestañas libres en partida
     document.getElementById(id).scrollIntoView({ behavior: "smooth", block: "start" });
   }
 }
@@ -483,6 +485,942 @@ async function restoreRoom(manualCode) {
   // Día ya completado en este teléfono: la sala no se recrea.
   if (localStorage.getItem("cq-done-date") === cubaTodayStrLocal()) return null;
   var code = localStorage.getItem("cq-room");
+  // Sin vincular, restaurar exige escribir el código guardado.
+  // Vinculado, la sala automática se reconstruye sola tras un
+  // reinicio del servidor, con las respuestas guardadas.
+  var linked = !!localStorage.getItem("cq-link-secret");
+  if (!linked && (!manualCode || manualCode !== code)) return null;
+  if (manualCode && manualCode !== code) return null;
+  var playerId = localStorage.getItem("cq-player");
+  var name = localStorage.getItem("cq-name");
+  var nameCipher = localStorage.getItem("cq-name-cipher");
+  var salt = localStorage.getItem("cq-salt");
+  var date = localStorage.getItem("cq-date");
+  var themeIndex = localStorage.getItem("cq-theme-index");
+  if (!code || !playerId || !salt || !date || themeIndex === null) return null;
+  if (!nameCipher && name) {
+    // Sala guardada por una página anterior a la 1.3.1: se cifra
+    // el nombre ahora, con el código y la sal guardados.
+    try {
+      await ensureRoomKey(code, salt);
+      nameCipher = encryptName(name);
+      localStorage.setItem("cq-name-cipher", nameCipher);
+    } catch (e) { return null; }
+  }
+  if (!nameCipher) return null;
+  var body = {
+    playerId: playerId, nameCipher: nameCipher, salt: salt, date: date,
+    themeIndex: parseInt(themeIndex, 10)
+  };
+  // Si el historial ya tiene el resultado de hoy, la partida se
+  // completó: no se recrea una sala nueva en solitario tras un
+  // reinicio (la marca de Terminar pudo no llegar a guardarse).
+  try {
+    var hist = JSON.parse(localStorage.getItem("cq-history") || "[]");
+    if (hist.some(function (h) { return h.date === date; })) body.doneToday = true;
+  } catch (e) {}
+  var mine = localStorage.getItem("cq-my-answers");
+  if (mine && localStorage.getItem("cq-submitted")) body.answers = mine;
+  try {
+    var r = await api("/api/rooms/" + encodeURIComponent(code) + "/restore", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body)
+    });
+    state.code = r.code; state.playerId = r.playerId;
+    state.myName = localStorage.getItem("cq-name") || state.myName;
+    saveRoomLocal(r);
+    try { await ensureRoomKey(r.code, r.salt); } catch (e) {}
+    return r;
+  } catch (e) {
+    if (/ya se cerró|ya terminaste hoy/.test(e.message)) {
+      try { localStorage.setItem("cq-done-date", date); } catch (e2) {}
+      clearRoomLocal();
+    }
+    return null;
+  }
+}
+
+/* ---------- Cargar preguntas de hoy desde el servidor ----------
+ * Solo para mostrar el tema del día en la pantalla inicial.
+ * El cuestionario de la partida NO sale de aquí: sale de la
+ * sala (loadRoomQuestions), para que los dos respondan
+ * exactamente las preguntas del tema de su sala. */
+async function loadToday() {
+  const t = await api("/api/today");
+  if (t.serverNow) serverOffsetMs = t.serverNow - Date.now();
+  state.date = t.date;
+  state.themeName = t.themeName;
+  state.questions = t.questions;
+  document.getElementById("themeName").textContent = t.themeName;
+  return t;
+}
+loadToday().catch(function (e) {
+  // Sin tema hoy (p. ej. antes del primer lote): no es un error de
+  // conexión, así que se avisa en tono normal y se dice cuándo
+  // llega el nuevo tema: a medianoche.
+  if (e.message.indexOf("Hoy no hay cuestionario") === 0) {
+    noThemeToday = true;
+    document.getElementById("themeName").textContent = "Próximo tema a medianoche";
+    document.getElementById("roomMsg").textContent = e.message;
+    document.getElementById("roomMsg").className = "msg";
+    // La tarjeta cubre la página hasta medianoche, salvo que haya
+    // una sala guardada que retomar: la sala de ayer sigue viva 24 h.
+    if (!localStorage.getItem("cq-room")) showMidnightOverlay();
+  } else {
+    document.getElementById("roomMsg").textContent = "No se pudo cargar el cuestionario: " + e.message;
+    document.getElementById("roomMsg").className = "msg err";
+  }
+});
+
+/* ---------- Pantalla de sala ---------- */
+var roomMsg = document.getElementById("roomMsg");
+function setRoomMsg(text, ok) {
+  roomMsg.textContent = text;
+  roomMsg.className = "msg " + (ok ? "ok" : "err");
+}
+
+/* ---------- Retomar la sala si se cerró la pestaña ----------
+ * Si el teléfono guardó la sala, el jugador vuelve a su mismo
+ * lugar: a responder si no terminó, a esperar si ya respondió,
+ * o al resultado si los dos terminaron. Nunca crea otro jugador
+ * ni ocupa el lugar de la pareja. */
+// Entra a la sala según su estado: a responder, a esperar o
+// al resultado. Sirve igual al retomar que al recuperar.
+async function enterRoom(r) {
+  state.code = r.code; state.playerId = r.playerId;
+  state.myName = localStorage.getItem("cq-name") || state.myName;
+  // La clave se deriva del código guardado y la sal de la
+  // sala; sin ella no se pueden descifrar las respuestas.
+  await ensureRoomKey(r.code, r.salt);
+  saveRoomLocal(r);
+  if (r.bothDone) {
+    await loadComparisonAndRender();
+  } else if (r.done) {
+    show("waitScreen");
+    renderWait({ players: r.players });
+    startPolling();
+  } else {
+    startQuiz();
+  }
+}
+async function resumeSession() {
+  var code = localStorage.getItem("cq-room");
+  var playerId = localStorage.getItem("cq-player");
+  var name = localStorage.getItem("cq-name");
+  if (!code || !playerId) return false;
+  // Día ya completado (pulsó Terminar): no se retoma ni se
+  // recrea la sala; se limpia la caché y a la pantalla principal.
+  if (localStorage.getItem("cq-done-date") === cubaTodayStrLocal()) {
+    clearRoomLocal();
+    return false;
+  }
+  // Si el historial ya tiene el resultado de hoy, la partida se
+  // completó: no se retoma la sala aunque siga en el servidor.
+  try {
+    var hist = JSON.parse(localStorage.getItem("cq-history") || "[]");
+    if (hist.some(function (h) { return h.date === cubaTodayStrLocal(); })) {
+      try { localStorage.setItem("cq-done-date", cubaTodayStrLocal()); } catch (e) {}
+      clearRoomLocal();
+      return false;
+    }
+  } catch (e) {}
+  // Lo guardado en caché solo dura hasta el cambio de día:
+  // una sala de un día anterior no se retoma al abrir, ni
+  // aunque hubiera quedado pendiente. Las salas solo se
+  // restauran en su propio día. Se limpia y se empieza en
+  // la pantalla principal; el historial no se toca.
+  var savedDate = localStorage.getItem("cq-date") || "";
+  var todayStr = cubaTodayStrLocal();
+  if (savedDate && savedDate < todayStr) {
+    clearRoomLocal();
+    return false;
+  }
+  try {
+    const r = await api("/api/rooms/" + encodeURIComponent(code) + "/resume", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ playerId: playerId })
+    });
+    await enterRoom(r);
+    return true;
+  } catch (e) {
+    // La sala no está en el servidor (reinicio o sueño del
+    // servicio): se reconstruye desde lo guardado en el
+    // teléfono antes de darla por perdida.
+    // No se restaura sola: lo guardado se conserva para que la
+    // persona la restaure a mano escribiendo el código en
+    // «Restaurar sala», si quiere.
+    var rm = document.getElementById("roomMsg");
+    if (rm) {
+      rm.textContent = "Tu sala de hoy no está en el servidor (pudo reiniciarse). Toca «Responder cuestionario» en la pestaña Jugar para abrirla de nuevo.";
+      rm.className = "msg";
+    }
+    // La sala guardada ya no existe: si hoy tampoco hay tema,
+    // la tarjeta de medianoche cubre la página hasta medianoche.
+    if (noThemeToday) showMidnightOverlay();
+    return false;
+  }
+}
+
+// Al abrir la página, retomar la sala guardada si todavía existe.
+resumeSession();
+renderStreak();
+checkRecoverStreak();
+// Calentar el cifrado en segundo plano: si los scripts no
+// llegaron, se recargan ahora y no al tocar «Crear sala».
+ensureSodium().catch(function () {});
+
+/* ---------- App instalable (PWA) ----------
+ * El service worker permite instalar la página como app en
+ * el teléfono; va red primero, así la página siempre es la
+ * fresca del servidor. Si el navegador ofrece instalarla,
+ * aparece el botón en la pantalla de inicio. */
+if ("serviceWorker" in navigator) {
+  navigator.serviceWorker.register("sw.js").catch(function () {});
+}
+var installPrompt = null;
+window.addEventListener("beforeinstallprompt", function (e) {
+  e.preventDefault();
+  installPrompt = e;
+  document.getElementById("installRow").classList.remove("hidden");
+});
+document.getElementById("installBtn").addEventListener("click", async function () {
+  if (!installPrompt) return;
+  installPrompt.prompt();
+  try { await installPrompt.userChoice; } catch (e) {}
+  installPrompt = null;
+  document.getElementById("installRow").classList.add("hidden");
+});
+window.addEventListener("appinstalled", function () {
+  document.getElementById("installRow").classList.add("hidden");
+});
+
+
+/* ---------- Cuestionario ---------- */
+var heartsSvg = '<svg width="86" height="86" viewBox="0 0 24 24" fill="#ffffff" aria-hidden="true"><path d="M12 21s-7.5-4.9-10-9.3C.4 8.6 2.3 5 5.7 5c2 0 3.4 1.1 4.3 2.4h4c.9-1.3 2.3-2.4 4.3-2.4 3.4 0 5.3 3.6 3.7 6.7C19.5 16.1 12 21 12 21z" opacity=".55" transform="scale(.62) translate(2 6)"/><path d="M12 21s-7.5-4.9-10-9.3C.4 8.6 2.3 5 5.7 5c2 0 3.4 1.1 4.3 2.4C10.9 6.1 12.3 5 14.3 5c3.4 0 5.3 3.6 3.7 6.7C19.5 16.1 12 21 12 21z" transform="scale(.45) translate(14 12)"/></svg>';
+
+/* ---------- Preguntas de LA SALA ----------
+ * Fuente única del cuestionario de la partida: el servidor
+ * devuelve las preguntas del tema guardado en la sala, así
+ * los dos responden el mismo tema aunque el día cambie. */
+async function loadRoomQuestions() {
+  const r = await api("/api/rooms/" + encodeURIComponent(state.code) + "/questions", { headers: { "x-player-id": state.playerId } });
+  state.date = r.date;
+  state.themeIndex = r.themeIndex;
+  state.themeName = r.themeName;
+  state.questions = r.questions;
+  saveRoomLocal({ date: r.date, themeIndex: r.themeIndex });
+  document.getElementById("themeName").textContent = r.themeName;
+  return r;
+}
+
+function startQuiz(retried) {
+  loadRoomQuestions().then(function () {
+    // Si había un avance guardado de esta sala, se retoma tal cual.
+    var draft = loadDraft();
+    state.answers = draft || state.questions.map(function () { return 0; });
+    buildQuiz();
+    if (draft) state.questions.forEach(function (_, qi) { refreshCard(qi); });
+    show("quizScreen");
+  }).catch(async function (e) {
+    // La sala desapareció (reinicio del servicio): se
+    // recupera desde el teléfono y se reintenta una vez.
+    if (!retried && /no existe o ya caducó|No perteneces/.test(e.message)) {
+      var r = await restoreRoom();
+      if (r) { startQuiz(true); return; }
+    }
+    setRoomMsg(e.message);
+  });
+}
+
+function buildQuiz() {
+  var quizEl = document.getElementById("quiz");
+  quizEl.innerHTML = "";
+  state.questions.forEach(function (item, qi) {
+    var card = document.createElement("article");
+    card.className = "qcard";
+    card.id = "qcard-" + qi;
+    var head = document.createElement("div");
+    head.className = "qhead";
+    head.innerHTML = '<span class="qnum">' + (qi + 1) + '</span><h3></h3><span class="qdone">Listo ✓</span>';
+    head.querySelector("h3").textContent = item.q;
+    card.appendChild(head);
+    var opts = document.createElement("div");
+    opts.className = "opts";
+    item.o.forEach(function (label, oi) {
+      var b = document.createElement("button");
+      b.type = "button";
+      b.className = "opt";
+      b.setAttribute("aria-pressed", "false");
+      b.dataset.q = qi; b.dataset.bit = (1 << oi);
+      b.innerHTML = '<span class="box">✓</span><span class="opt-label"></span>';
+      b.querySelector(".opt-label").textContent = label;
+      b.addEventListener("click", function () { toggleOption(qi, 1 << oi); });
+      opts.appendChild(b);
+    });
+    var dep = document.createElement("button");
+    dep.type = "button";
+    dep.className = "opt depends";
+    dep.setAttribute("aria-pressed", "false");
+    dep.dataset.q = qi; dep.dataset.bit = "depends";
+    dep.innerHTML = '<span class="box">✓</span><span class="opt-label">Depende</span>';
+    dep.addEventListener("click", function () { toggleDepends(qi); });
+    opts.appendChild(dep);
+    card.appendChild(opts);
+    var hint = document.createElement("p");
+    hint.className = "qhint";
+    hint.id = "hint-" + qi;
+    card.appendChild(hint);
+    quizEl.appendChild(card);
+  });
+  updateProgress();
+}
+
+function setHint(qi, text) { document.getElementById("hint-" + qi).textContent = text; }
+
+function refreshCard(qi) {
+  var card = document.getElementById("qcard-" + qi);
+  var val = state.answers[qi];
+  card.querySelectorAll(".opt").forEach(function (b) {
+    var on;
+    if (b.dataset.bit === "depends") on = (val === DEPENDS);
+    else on = (val !== DEPENDS) && ((val & parseInt(b.dataset.bit, 10)) !== 0);
+    b.setAttribute("aria-pressed", on ? "true" : "false");
+  });
+  card.classList.toggle("answered", val !== 0);
+  updateProgress();
+}
+
+function toggleOption(qi, bit) {
+  var val = state.answers[qi];
+  if (val === DEPENDS) val = 0;
+  if (val & bit) {
+    state.answers[qi] = val & ~bit;
+    setHint(qi, "");
+  } else {
+    var count = 0, v = val;
+    while (v) { count += v & 1; v >>= 1; }
+    if (count >= 2) {
+      setHint(qi, "Máximo 2 respuestas por pregunta. Quita una o elige «Depende».");
+      return;
+    }
+    state.answers[qi] = val | bit;
+    setHint(qi, "");
+  }
+  refreshCard(qi);
+  saveDraft();
+}
+
+function toggleDepends(qi) {
+  state.answers[qi] = (state.answers[qi] === DEPENDS) ? 0 : DEPENDS;
+  setHint(qi, "");
+  refreshCard(qi);
+  saveDraft();
+}
+
+function answeredCount() { return state.answers.filter(function (a) { return a !== 0; }).length; }
+
+var finishBtn = document.getElementById("finishBtn");
+var finishNote = document.getElementById("finishNote");
+function updateProgress() {
+  var n = answeredCount();
+  document.getElementById("progressCount").textContent = n + " de 10";
+  document.getElementById("progressBar").style.width = (n * 10) + "%";
+  finishBtn.disabled = n !== 10;
+  finishNote.textContent = n === 10
+    ? "Ya puedes enviar tus respuestas."
+    : "Te falta" + (10 - n === 1 ? "" : "n") + " " + (10 - n) + " pregunta" + (10 - n === 1 ? "" : "s") + " por responder.";
+}
+
+document.getElementById("finishBtn").addEventListener("click", async function () {
+  var sendMsg = document.getElementById("sendMsg");
+  sendMsg.textContent = "Enviando tus respuestas…";
+  sendMsg.className = "msg";
+  try {
+    // Las respuestas se cifran en el teléfono antes de enviarse.
+    const packed = encryptAnswers(state.answers);
+    // Se guardan cifradas en el teléfono: si el servicio se
+    // reinicia, la sala se recupera con ellas tal cual.
+    try {
+      localStorage.setItem("cq-my-answers", packed);
+      localStorage.setItem("cq-submitted", "1");
+    } catch (e2) {}
+    try {
+      await api("/api/rooms/" + encodeURIComponent(state.code) + "/answers", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ playerId: state.playerId, themeIndex: state.themeIndex, answers: packed })
+      });
+    } catch (e) {
+      // La sala desapareció (reinicio del servicio): se
+      // reconstruye desde el teléfono, con las respuestas.
+      if (!/no existe o ya caducó|No perteneces/.test(e.message)) throw e;
+      var r = await restoreRoom();
+      if (!r) throw e;
+    }
+    sendMsg.textContent = "";
+    clearDraft(); // ya enviadas: el avance guardado sobra
+    show("waitScreen");
+    startPolling();
+  } catch (e) {
+    sendMsg.textContent = e.message;
+    sendMsg.className = "msg err";
+  }
+});
+
+/* ---------- Espera y comparativa automática ---------- */
+function startPolling() {
+  stopPolling();
+  pollOnce();
+  state.pollTimer = setInterval(pollOnce, 5000);
+}
+function stopPolling() {
+  if (state.pollTimer) { clearInterval(state.pollTimer); state.pollTimer = null; }
+}
+
+async function finishWait() {
+  stopPolling();
+  justFinished = true;
+  notifyPartnerDone();
+  try { await loadComparisonAndRender(); }
+  catch (e) {
+    var waitMsg = document.getElementById("waitMsg");
+    waitMsg.textContent = e.message;
+    waitMsg.className = "msg err";
+    show("waitScreen");
+    startPolling();
+  }
+}
+async function pollOnce() {
+  var waitMsg = document.getElementById("waitMsg");
+  try {
+    // Se consulta con resume: dice si sigo en la sala y si ya
+    // respondí, sin contar como intento fallido.
+    const st = await api("/api/rooms/" + encodeURIComponent(state.code) + "/resume", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ playerId: state.playerId })
+    });
+    if (!st.done && localStorage.getItem("cq-submitted")) {
+      // El servicio se reinició y mis respuestas se perdieron
+      // del servidor: me re-registro y las reenvío desde lo
+      // guardado en el teléfono.
+      var r0 = await restoreRoom();
+      if (r0) {
+        renderWait({ players: r0.players });
+        if (r0.bothDone) await finishWait();
+        return;
+      }
+    }
+    renderWait({ players: st.players });
+    if (st.bothDone) await finishWait();
+  } catch (e) {
+    if (/no existe o ya caducó|Ya no estás/.test(e.message)) {
+      // La sala desapareció (reinicio o sueño del servicio):
+      // se reconstruye desde el teléfono y se sigue esperando.
+      var r = await restoreRoom();
+      if (r) {
+        renderWait({ players: r.players });
+        waitMsg.textContent = "Se recuperó tu sala; tus respuestas siguen guardadas.";
+        waitMsg.className = "msg ok";
+        if (r.bothDone) await finishWait();
+        return;
+      }
+      waitMsg.textContent = "La sala se está reconstruyendo tras un reinicio del servidor; espera unos segundos…";
+      waitMsg.className = "msg";
+      return; // se sigue sondeando: al volver la sala, se recupera sola
+    }
+    waitMsg.textContent = e.message;
+    waitMsg.className = "msg err";
+  }
+}
+
+function renderWait(st) {
+  var list = document.getElementById("waitList");
+  list.innerHTML = "";
+  st.players.forEach(function (p, i) {
+    var displayName = decryptName(p.nameCipher, i === 0 ? (state.myName || "Tú") : "Tu pareja");
+    var row = document.createElement("div");
+    row.className = "wait-row";
+    var av = document.createElement("span");
+    av.className = "avatar " + (i === 0 ? "me" : "partner");
+    av.textContent = displayName.slice(0, 1).toUpperCase();
+    var mid = document.createElement("div");
+    var nm = document.createElement("div"); nm.className = "w-name"; nm.textContent = displayName;
+    var stt = document.createElement("div");
+    stt.className = "w-state" + (p.done ? " done" : "");
+    stt.textContent = p.done ? "Ya respondió ✓" : "Todavía respondiendo…";
+    mid.appendChild(nm); mid.appendChild(stt);
+    row.appendChild(av); row.appendChild(mid);
+    list.appendChild(row);
+  });
+  if (st.players.length < 2) {
+    var row = document.createElement("div");
+    row.className = "wait-row";
+    var av = document.createElement("span");
+    av.className = "avatar partner"; av.textContent = "?";
+    var mid = document.createElement("div");
+    var nm = document.createElement("div"); nm.className = "w-name"; nm.textContent = "Tu pareja";
+    var stt = document.createElement("div"); stt.className = "w-state";
+    stt.textContent = "Aún no entró. Cuando tu pareja toque «Responder cuestionario», aparecerá aquí.";
+    mid.appendChild(nm); mid.appendChild(stt);
+    row.appendChild(av); row.appendChild(mid);
+    list.appendChild(row);
+  }
+}
+
+function renderResults(cmp) {
+  stopPolling(); // el resultado se queda en pantalla; nada lo quita solo
+  var resultsEl = document.getElementById("results");
+  resultsEl.innerHTML = "";
+  // Aviso visible solo si la comparativa acaba de aparecer.
+  document.getElementById("finishBanner").classList.toggle("hidden", !justFinished);
+  justFinished = false;
+  // Racha e historial: se guarda en este teléfono.
+  recordResult(cmp);
+  // Compartir la puntuación, sin revelar las respuestas.
+  lastCmp = cmp;
+  var shareMsg = "Hoy sacamos " + cmp.score + " de 10 en «" + cmp.themeName + "» en nuestro cuestionario en pareja.";
+  document.getElementById("shareScoreBtn").href = "https://wa.me/?text=" + encodeURIComponent(shareMsg);
+  // Pregunta destacada del día, arriba del todo.
+  var feat = pickFeatured(cmp.results);
+  var fc = document.createElement("article");
+  fc.className = "featured-card";
+  var fl = document.createElement("div"); fl.className = "featured-label"; fl.textContent = feat.label;
+  var fq = document.createElement("div"); fq.className = "featured-q"; fq.textContent = feat.r.q;
+  var fa = document.createElement("div"); fa.className = "featured-a";
+  fa.textContent = feat.r.kind === "perfect"
+    ? feat.r.mine.join(" · ")
+    : "Tú: " + feat.r.mine.join(" · ") + "  ·  " + cmp.partner + ": " + feat.r.theirs.join(" · ");
+  var fm = document.createElement("p"); fm.className = "featured-msg"; fm.textContent = feat.msg;
+  fc.appendChild(fl); fc.appendChild(fq); fc.appendChild(fa); fc.appendChild(fm);
+  resultsEl.appendChild(fc);
+  cmp.results.forEach(function (r) {
+    var card = document.createElement("article");
+    card.className = "rcard";
+    var head = document.createElement("div");
+    head.className = "qhead";
+    head.innerHTML = '<span class="qnum">' + r.n + '</span><h3></h3>';
+    head.querySelector("h3").textContent = r.q;
+    card.appendChild(head);
+    if (r.kind === "perfect") {
+      var pc = document.createElement("div");
+      pc.className = "perfect-card";
+      pc.innerHTML = '<div class="pc-label"><span>Coincidencia perfecta</span><span class="avatars"><span class="avatar me">Tú</span><span class="avatar partner">♥</span></span></div><div class="pc-answer"></div>' + heartsSvg;
+      pc.querySelector(".pc-answer").textContent = r.mine.join(" · ");
+      card.appendChild(pc);
+    } else {
+      [[("Tu respuesta"), r.mine, "me", "Tú"], [("La respuesta de " + cmp.partner), r.theirs, "partner", "♥"]].forEach(function (row) {
+        var div = document.createElement("div");
+        div.className = "ans-row";
+        var left = document.createElement("div");
+        var lab = document.createElement("div"); lab.className = "a-label"; lab.textContent = row[0];
+        var txt = document.createElement("div"); txt.className = "a-text"; txt.textContent = row[1].join(" · ");
+        left.appendChild(lab); left.appendChild(txt);
+        var av = document.createElement("span"); av.className = "avatar " + row[2]; av.textContent = row[3];
+        div.appendChild(left); div.appendChild(av);
+        card.appendChild(div);
+      });
+      if (r.kind === "partial") {
+        var badge = document.createElement("span");
+        badge.className = "partial-badge";
+        badge.textContent = "Coincidencia parcial";
+        card.appendChild(badge);
+        var note = document.createElement("p");
+        note.className = "shared-note";
+        note.textContent = "Coinciden en: " + r.shared.join(" · ");
+        card.appendChild(note);
+      }
+    }
+    resultsEl.appendChild(card);
+  });
+  document.getElementById("scoreNum").textContent = cmp.score;
+  document.getElementById("tagPerfect").textContent = cmp.perfect + (cmp.perfect === 1 ? " perfecta" : " perfectas");
+  document.getElementById("tagPartial").textContent = cmp.partial + (cmp.partial === 1 ? " parcial" : " parciales");
+  document.getElementById("tagNone").textContent = cmp.none + " sin coincidencia";
+  var st = document.getElementById("scoreText");
+  if (cmp.score >= 8) st.textContent = "coincidencias en total. Están en la misma sintonía.";
+  else if (cmp.score >= 5) st.textContent = "coincidencias en total. Se conocen muy bien.";
+  else if (cmp.score >= 3) st.textContent = "coincidencias en total. Y las diferencias también cuentan.";
+  else st.textContent = "coincidencias en total. Hoy tocó descubrirse de nuevo.";
+  show("resultsSection");
+}
+
+/* ---------- Fase 3: avance, aviso, racha, compartir, destacada ----------
+ * Todo vive en el teléfono (localStorage), sin cuentas ni
+ * servidor: el avance mientras se responde, la racha y el
+ * historial de resultados. El servidor sigue sin guardar nada
+ * después de que la sala termina. */
+var justFinished = false;
+var lastCmp = null;
+
+/* Imagen de resultados: tema, total y desglose, sin revelar
+   respuestas. Se dibuja en un canvas en el teléfono. */
+function scoreImageBlob(cb) {
+  var cmp = lastCmp;
+  if (!cmp) return;
+  var c = document.createElement("canvas");
+  c.width = 1080; c.height = 1350;
+  drawScoreImage(c.getContext("2d"), cmp);
+  c.toBlob(cb, "image/png");
+}
+var scoreLogo = new Image();
+scoreLogo.src = "icon-512.png";
+function drawScoreImage(x, cmp) {
+  x.fillStyle = "#120e1f"; x.fillRect(0, 0, 1080, 1350);
+  x.textAlign = "center";
+  // Logo propio de la app, fundido con el fondo.
+  if (scoreLogo.complete && scoreLogo.naturalWidth) {
+    x.drawImage(scoreLogo, 390, 40, 300, 300);
+  }
+  x.fillStyle = "#f3effc";
+  x.font = "800 64px 'Baloo 2', sans-serif";
+  x.fillText("Cuestionario en pareja", 540, 360);
+  x.fillStyle = "#b6aad6";
+  x.font = "600 48px 'Nunito', sans-serif";
+  x.fillText("«" + cmp.themeName + "»", 540, 450);
+  x.fillStyle = "#f3effc";
+  x.font = "800 220px 'Baloo 2', sans-serif";
+  x.fillText(cmp.score + " de 10", 540, 730);
+  x.font = "700 52px 'Nunito', sans-serif";
+  x.fillStyle = "#7be0b8";
+  x.fillText(cmp.perfect + (cmp.perfect === 1 ? " perfecta" : " perfectas"), 540, 860);
+  x.fillStyle = "#ffc46b";
+  x.fillText(cmp.partial + (cmp.partial === 1 ? " parcial" : " parciales"), 540, 950);
+  x.fillStyle = "#ff8f8f";
+  x.fillText(cmp.none + " sin coincidencia", 540, 1040);
+  x.fillStyle = "#8d81b3";
+  x.font = "600 40px 'Nunito', sans-serif";
+  var season = currentSeason();
+        x.fillText(season ? SEASON_TEXT[season] : "Un cuestionario nuevo cada día", 540, 1220);
+}
+function scoreImageDataUrl() {
+  var cmp = lastCmp;
+  if (!cmp) return null;
+  var c = document.createElement("canvas");
+  c.width = 1080; c.height = 1350;
+  drawScoreImage(c.getContext("2d"), cmp);
+  return c.toDataURL("image/png");
+}
+function scoreDataJson() {
+  var cmp = lastCmp;
+  if (!cmp) return null;
+  return JSON.stringify({
+    themeName: cmp.themeName, score: cmp.score,
+    perfect: cmp.perfect, partial: cmp.partial, none: cmp.none
+  });
+}
+document.getElementById("shareImageBtn").addEventListener("click", function () {
+  if (window.EnPareja && window.EnPareja.shareScoreImage) {
+    var json = scoreDataJson();
+    if (json) window.EnPareja.shareScoreImage(json);
+    return;
+  }
+  if (window.EnPareja && window.EnPareja.shareImage) {
+    var url = scoreImageDataUrl();
+    if (url) window.EnPareja.shareImage(url);
+    return;
+  }
+  scoreImageBlob(function (blob) {
+    if (!blob) return;
+    var file = new File([blob], "resultados-en-pareja.png", { type: "image/png" });
+    if (navigator.canShare && navigator.canShare({ files: [file] })) {
+      navigator.share({ files: [file], title: "Cuestionario en pareja" }).catch(function () {});
+    } else {
+      downloadBlob(blob);
+    }
+  });
+});
+document.getElementById("saveImageBtn").addEventListener("click", function () {
+  if (window.EnPareja && window.EnPareja.saveScoreImage) {
+    var json = scoreDataJson();
+    if (json) window.EnPareja.saveScoreImage(json);
+    return;
+  }
+  if (window.EnPareja && window.EnPareja.saveImage) {
+    var url = scoreImageDataUrl();
+    if (url) window.EnPareja.saveImage(url);
+    return;
+  }
+  scoreImageBlob(function (blob) { if (blob) downloadBlob(blob); });
+});
+function downloadBlob(blob) {
+  var a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = "resultados-en-pareja.png";
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(function () { URL.revokeObjectURL(a.href); }, 4000);
+}
+
+// Avance: las respuestas marcadas se guardan pregunta a
+// pregunta; si se cierra la pestaña, al volver están ahí.
+function saveDraft() {
+  try {
+    localStorage.setItem("cq-draft", JSON.stringify({
+      code: state.code, date: state.date, answers: state.answers
+    }));
+  } catch (e) {}
+}
+function loadDraft() {
+  try {
+    var d = JSON.parse(localStorage.getItem("cq-draft") || "null");
+    if (d && d.code === state.code && d.date === state.date &&
+        Array.isArray(d.answers) && d.answers.length === 10 &&
+        d.answers.every(function (v) { return Number.isInteger(v) && v >= 0 && v <= 16; })) {
+      return d.answers;
+    }
+  } catch (e) {}
+  return null;
+}
+function clearDraft() { try { localStorage.removeItem("cq-draft"); } catch (e) {} }
+
+// Aviso cuando la pareja termina: vibración y un sonido suave.
+function notifyPartnerDone() {
+  try { if (navigator.vibrate) navigator.vibrate([140, 70, 140]); } catch (e) {}
+  try {
+    var AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return;
+    var ctx = new AC();
+    if (ctx.state === "suspended") ctx.resume();
+    [880, 1174.66].forEach(function (freq, i) {
+      var osc = ctx.createOscillator();
+      var gain = ctx.createGain();
+      osc.type = "sine"; osc.frequency.value = freq;
+      var t0 = ctx.currentTime + i * 0.18;
+      gain.gain.setValueAtTime(0.0001, t0);
+      gain.gain.exponentialRampToValueAtTime(0.12, t0 + 0.03);
+      gain.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.35);
+      osc.connect(gain); gain.connect(ctx.destination);
+      osc.start(t0); osc.stop(t0 + 0.4);
+    });
+  } catch (e) {}
+}
+
+// Racha e historial propio, guardados en cada teléfono.
+function loadHistory() {
+  try {
+    var h = JSON.parse(localStorage.getItem("cq-history") || "[]");
+    return Array.isArray(h) ? h : [];
+  } catch (e) { return []; }
+}
+function recordResult(cmp) {
+  try {
+    var h = loadHistory().filter(function (e) { return e.date !== cmp.date; });
+    var entry = { date: cmp.date, theme: cmp.themeName, score: cmp.score };
+    if (cmp.results) entry.answers = cmp.results.map(function (r) {
+      return { q: r.q, mine: r.mine, theirs: r.theirs, kind: r.kind };
+    });
+    if (cmp.partner) entry.partner = cmp.partner;
+    h.push(entry);
+    h.sort(function (a, b) { return a.date < b.date ? -1 : 1; });
+    if (h.length > 60) h = h.slice(h.length - 60);
+    localStorage.setItem("cq-history", JSON.stringify(h));
+  } catch (e) {}
+}
+function dateStrOf(d) {
+  return String(d.getFullYear()) + String(d.getMonth() + 1).padStart(2, "0") + String(d.getDate()).padStart(2, "0");
+}
+function computeStreak(dates, todayStr) {
+  var set = {};
+  dates.forEach(function (d) { set[d] = true; });
+  var cursor = new Date(
+    parseInt(todayStr.slice(0, 4), 10),
+    parseInt(todayStr.slice(4, 6), 10) - 1,
+    parseInt(todayStr.slice(6, 8), 10));
+  if (!set[dateStrOf(cursor)]) cursor.setDate(cursor.getDate() - 1);
+  var streak = 0;
+  while (set[dateStrOf(cursor)]) {
+    streak++;
+    cursor.setDate(cursor.getDate() - 1);
+  }
+  return streak;
+}
+function renderStreak() {
+  var panel = document.getElementById("streakPanel");
+  var h = loadHistory();
+  if (!h.length) { panel.classList.add("hidden"); return; }
+  var streak = computeStreak(h.map(function (e) { return e.date; }), cubaTodayStrLocal());
+  var line = document.getElementById("streakLine");
+  if (streak >= 2) line.innerHTML = "<span>" + streak + " días</span> seguidos jugando";
+  else if (streak === 1) line.innerHTML = "<span>1 día</span> de racha. ¡A por el siguiente!";
+  else line.textContent = "Su historial";
+  var list = document.getElementById("historyList");
+  list.innerHTML = "";
+  h.slice(-5).reverse().forEach(function (e) {
+    var row = document.createElement("div");
+    row.className = "hist-row";
+    var left = document.createElement("div");
+    var th = document.createElement("div"); th.className = "h-theme"; th.textContent = e.theme;
+    var dt = document.createElement("div"); dt.className = "h-date";
+    dt.textContent = parseInt(e.date.slice(6, 8), 10) + " de " + MESES[parseInt(e.date.slice(4, 6), 10) - 1];
+    left.appendChild(th); left.appendChild(dt);
+    var sc = document.createElement("div"); sc.className = "h-score"; sc.textContent = e.score + " de 10";
+    row.appendChild(left); row.appendChild(sc);
+    if (e.answers && e.answers.length) {
+      row.style.cursor = "pointer";
+      row.title = "Ver respuestas";
+      row.addEventListener("click", function () { showHistoryAnswers(e); });
+    }
+    list.appendChild(row);
+  });
+  panel.classList.remove("hidden");
+}
+
+/* Borrar el historial de este teléfono (racha y resultados).
+ * Dos toques para confirmar, sin diálogos del navegador:
+ * funciona igual en la web y dentro de la app. Solo borra
+ * lo de este teléfono; el de la pareja queda intacto. */
+var clearHistoryArmed = false;
+var clearHistoryTimer = null;
+document.getElementById("clearHistoryBtn").addEventListener("click", function () {
+  var btn = document.getElementById("clearHistoryBtn");
+  if (!clearHistoryArmed) {
+    clearHistoryArmed = true;
+    btn.textContent = "¿Seguro? Toca de nuevo para borrar";
+    clearTimeout(clearHistoryTimer);
+    clearHistoryTimer = setTimeout(function () {
+      clearHistoryArmed = false;
+      btn.textContent = "Borrar historial";
+    }, 4000);
+    return;
+  }
+  clearTimeout(clearHistoryTimer);
+  clearHistoryArmed = false;
+  btn.textContent = "Borrar historial";
+  try { localStorage.removeItem("cq-history"); } catch (e) {}
+  renderStreak(); // sin historial, el panel desaparece
+});
+
+// Pregunta destacada: la primera perfecta; si no hay, la
+// primera parcial; si no, la primera, para conversar.
+function pickFeatured(results) {
+  var i;
+  for (i = 0; i < results.length; i++) if (results[i].kind === "perfect") return { r: results[i], label: "Pregunta destacada · Coincidencia perfecta", msg: "En esto piensan igual. Que no se les olvide." };
+  for (i = 0; i < results.length; i++) if (results[i].kind === "partial") return { r: results[i], label: "Pregunta destacada · Casi coinciden", msg: "Estuvieron a un paso de coincidir del todo." };
+  return { r: results[0], label: "Pregunta destacada · Para conversar", msg: "Hoy se descubrieron algo nuevo el uno del otro." };
+}
+
+/* ---------- Terminar: solo al pulsar el botón se sale del resultado ---------- */
+document.getElementById("doneBtn").addEventListener("click", function () {
+  stopPolling();
+  // Avisar al servidor: cuando los dos pulsan Terminar, la sala
+  // se cierra y no se puede recrear desde la caché. Si falla,
+  // igual se sale y la marca local impide recrearla.
+  if (state.code && state.playerId) {
+    fetch("/api/rooms/" + encodeURIComponent(state.code) + "/finish", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ playerId: state.playerId })
+    }).catch(function () {});
+  }
+  try { localStorage.setItem("cq-done-date", state.date || cubaTodayStrLocal()); } catch (e) {}
+  clearRoomLocal();
+  state.code = null; state.playerId = null; state.answers = [];
+  document.getElementById("results").innerHTML = "";
+  document.getElementById("quiz").innerHTML = "";
+  document.getElementById("waitList").innerHTML = "";
+  document.getElementById("roomMsg").textContent = "";
+  renderStreak();
+  show("roomScreen");
+});
+
+/* ---------- Recuperar el día en la racha ----------
+ * Si hoy se completó (marca de Terminar) pero el resultado no
+ * quedó en el historial de este teléfono —por ejemplo, la
+ * comparativa nunca se mostró aquí—, se ofrece añadirlo a mano. */
+function checkRecoverStreak() {
+  var panel = document.getElementById("recoverStreakPanel");
+  if (!panel) return;
+  var today = cubaTodayStrLocal();
+  var done = localStorage.getItem("cq-done-date") === today
+    || (localStorage.getItem("cq-date") === today
+        && !!localStorage.getItem("cq-submitted"));
+  var has = loadHistory().some(function (e) { return e.date === today; });
+  panel.classList.toggle("hidden", !(done && !has));
+}
+document.getElementById("recoverStreakBtn").addEventListener("click", function () {
+  var msg = document.getElementById("recoverStreakMsg");
+  var score = parseInt(document.getElementById("recoverScoreInput").value, 10);
+  if (!(score >= 0 && score <= 10)) {
+    msg.textContent = "Escribe una puntuación entre 0 y 10.";
+    msg.className = "msg err";
+    return;
+  }
+  recordResult({ date: cubaTodayStrLocal(), themeName: state.themeName || "Cuestionario de hoy", score: score });
+  renderStreak();
+  checkRecoverStreak();
+});
+
+/* ---------- Vinculación de dispositivos (debug 1.4) ----------
+ * Intercambio X25519 efímero: el servidor solo releva claves
+ * públicas; el secreto compartido se deriva en cada teléfono y
+ * nunca viaja. Se guarda cifrado en reposo con una clave local
+ * del dispositivo (secretbox). Limitación honesta: en WebView/
+ * localStorage esa clave local vive en el mismo almacenamiento,
+ * así que el cifrado en reposo protege ante una copia suelta del
+ * secreto, no ante quien tenga acceso completo a los datos de la
+ * app; la protección fuerte requeriría Android Keystore nativo.
+ * El secreto solo se descifra en memoria al usarlo. */
+var LINK_CODE_CHARS = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789";
+function b64(bytes) { return sodium.to_base64(bytes, sodium.base64_variants.ORIGINAL); }
+function unb64(text) { return sodium.from_base64(text, sodium.base64_variants.ORIGINAL); }
+function linkDeviceKey() {
+  var k = localStorage.getItem("cq-link-device-key");
+  if (!k) {
+    k = b64(sodium.randombytes_buf(32));
+    localStorage.setItem("cq-link-device-key", k);
+  }
+  return unb64(k);
+}
+function storeLinkSecret(secret) {
+  var nonce = sodium.randombytes_buf(sodium.crypto_secretbox_NONCEBYTES);
+  var ct = sodium.crypto_secretbox_easy(secret, nonce, linkDeviceKey());
+  var packed = new Uint8Array(nonce.length + ct.length);
+  packed.set(nonce, 0); packed.set(ct, nonce.length);
+  localStorage.setItem("cq-link-secret", b64(packed));
+  if (!localStorage.getItem("cq-link-device-id")) {
+    localStorage.setItem("cq-link-device-id", b64(sodium.randombytes_buf(16)));
+  }
+}
+function loadLinkSecret() {
+  var packedB64 = localStorage.getItem("cq-link-secret");
+  if (!packedB64) return null;
+  try {
+    var packed = unb64(packedB64);
+    var nonce = packed.slice(0, sodium.crypto_secretbox_NONCEBYTES);
+    var ct = packed.slice(sodium.crypto_secretbox_NONCEBYTES);
+    return sodium.crypto_secretbox_open_easy(ct, nonce, linkDeviceKey());
+  } catch (e) { return null; }
+}
+function deriveLinkSecret(myPrivateKey, partnerPublicKeyB64) {
+  var shared = sodium.crypto_scalarmult(myPrivateKey, unb64(partnerPublicKeyB64));
+  return sodium.crypto_generichash(32, shared, null);
+}
+function linkHash(secret, label) {
+  return sodium.crypto_generichash(32, sodium.from_string(label), secret);
+}
+function dailyRoomData(secret) {
+  var date = cubaTodayStrLocal();
+  var codeBytes = linkHash(secret, "en-pareja-sala-" + date);
+  var code = "";
+  for (var i = 0; code.length < 8 && i < codeBytes.length; i++) {
+    if (codeBytes[i] < 248) code += LINK_CODE_CHARS[codeBytes[i] % 62];
+  }
+  var salt = b64(linkHash(secret, "en-pareja-sal-" + date).slice(0, 16));
+  var deviceId = localStorage.getItem("cq-link-device-id") || "";
+  var playerId = b64(linkHash(secret, "en-pareja-jugador-" + date + "-" + deviceId).slice(0, 18))
+    .replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+  return { code: code, salt: salt, playerId: playerId, date: date };
+}
+function doneTodayLocal() {
+  var today = cubaTodayStrLocal();
+  if (localStorage.getItem("cq-done-date") === today) return true;
+  return loadHistory().some(function (e) { return e.date === today; });
+}
+function refreshLinkUI() {
+  var linked = !!localStorage.getItem("cq-link-secret");
+  // Sin vincular, «Vincular dispositivos» es lo primero de Inicio.
+  // Vinculado: solo con quién está vinculado y desvincular, bajo la racha.
+  var linkActions = document.getElementById("linkActionsRow");
+  if (linkActions) linkActions.classList.toggle("hidden", linked);
   var playBtn = document.getElementById("playBtn");
   var playNote = document.getElementById("playNote");
   document.getElementById("unlinkRow").classList.toggle("hidden", !linked);
