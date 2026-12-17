@@ -1773,5 +1773,25 @@ document.getElementById("specialSaveBtn").addEventListener("click", function () 
   document.getElementById("specialForm").classList.add("hidden");
   msg.textContent = "Guardado en este teléfono."; msg.className = "msg ok";
   renderTogether();
+function scheduleSpecialNotifications() {
+  var today = cubaDateParts(), items = [];
+  var start = parseDateStr(localStorage.getItem("cq-together-since"));
+  if (start) items.push({ name: "¡Feliz aniversario!", date: start, body: "Hoy cumplen un año más juntos." });
+  loadSpecial().forEach(function (e) { var d = parseDateStr(e.date); if (d) items.push({ name: e.name, date: d, body: "Hoy es su fecha destacada: " + e.name + "." }); });
+  items.forEach(function (it) {
+    var year = today.y;
+    var when = Date.UTC(year, it.date.m - 1, it.date.d, 4, 0, 5);
+    if (when <= serverNowMs()) when = Date.UTC(year + 1, it.date.m - 1, it.date.d, 4, 0, 5);
+    if (window.EnPareja && EnPareja.scheduleSpecialNotification) {
+      EnPareja.scheduleSpecialNotification(it.name, it.body, String(when));
+    } else if ("Notification" in window && Notification.permission === "granted"
+        && today.m === it.date.m && today.d === it.date.d
+        && localStorage.getItem("cq-special-notified") !== cubaTodayStrLocal() + it.name) {
+      try { new Notification(it.name, { body: it.body, icon: "icon-192.png" }); } catch (e) {}
+      try { localStorage.setItem("cq-special-notified", cubaTodayStrLocal() + it.name); } catch (e) {}
+    }
+  });
+}
+scheduleSpecialNotifications();
 });
 renderTogether();
