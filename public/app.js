@@ -86,9 +86,10 @@ function serverNowMs() { return Date.now() + serverOffsetMs; }
       });
       if (currentSeason() === "navidad") startSnow();
 var DEPENDS = 16;
+var CUSTOM = 32;
 var state = {
   code: null, playerId: null, myName: "", date: "", themeName: "", themeIndex: null,
-  questions: [], answers: [], pollTimer: null
+  questions: [], answers: [], custom: [], pollTimer: null
 };
 
 /* ---------- Fecha y cuenta atrás ---------- */
@@ -341,8 +342,12 @@ function decryptText(packedB64) {
   var pt = sodium.crypto_aead_chacha20poly1305_ietf_decrypt(null, ct, null, nonce, roomKey);
   return sodium.to_string(pt);
 }
-function encryptAnswers(answers) { return encryptText(JSON.stringify(answers)); }
-function decryptAnswers(packedB64) { return JSON.parse(decryptText(packedB64)); }
+function encryptAnswers(answers) { return encryptText(JSON.stringify({ a: answers, c: state.custom || [] })); }
+function decryptAnswers(packedB64) {
+  var v = JSON.parse(decryptText(packedB64));
+  if (Array.isArray(v)) return { a: v, c: [] };
+  return { a: v.a || [], c: v.c || [] };
+}
 /* Nombre cifrado igual que las respuestas (1.3.1): el servidor
  * solo guarda nameCipher. Se envía en el paso 2 de crear/unirse,
  * cuando ya hay código+sal para derivar la clave. */
@@ -365,7 +370,7 @@ async function sendNameCipher(code, playerId, name) {
 }
 function validAnswersLocal(values) {
   if (!Array.isArray(values) || values.length !== 10) return false;
-  return values.every(function (v) { return Number.isInteger(v) && v >= 1 && v <= 16; });
+  return values.every(function (v) { return Number.isInteger(v) && v >= 1 && v <= 32; });
 }
 
 /* ---------- Comparativa en local ----------
@@ -374,12 +379,21 @@ function validAnswersLocal(values) {
  * respuestas con la clave de la sala y compara aquí, con la
  * misma lógica de siempre: igual = perfecta; comparten al
  * menos una respuesta y ninguna es «Depende» = parcial. */
-function compareValuesLocal(a, b) {
+function normCustom(t) {
+  return String(t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase().trim().replace(/\s+/g, " ");
+}
+function compareValuesLocal(a, b, ca, cb) {
+  if (a === CUSTOM && b === CUSTOM)
+    return normCustom(ca) && normCustom(ca) === normCustom(cb) ? "perfect" : "partial";
+  if (a === CUSTOM || b === CUSTOM)
+    return (a === DEPENDS || b === DEPENDS) ? "none" : "partial";
   if (a === b) return "perfect";
   if (a !== DEPENDS && b !== DEPENDS && (a & b) !== 0) return "partial";
   return "none";
 }
-function labelsForLocal(qi, val) {
+function labelsForLocal(qi, val, customText) {
+  if (val === CUSTOM) return [customText || "Respuesta personalizada"];
   if (val === DEPENDS) return ["Depende"];
   var out = [];
   state.questions[qi].o.forEach(function (label, oi) {
@@ -387,17 +401,17 @@ function labelsForLocal(qi, val) {
   });
   return out;
 }
-function buildComparisonLocal(cmp, myAnswers, partnerAnswers) {
+function buildComparisonLocal(cmp, myAnswers, partnerAnswers, myCustom, partnerCustom) {
   var counts = { perfect: 0, partial: 0, none: 0 };
   var results = state.questions.map(function (item, qi) {
     var mine = myAnswers[qi], theirs = partnerAnswers[qi];
-    var kind = compareValuesLocal(mine, theirs);
+    var kind = compareValuesLocal(mine, theirs, (myCustom || [])[qi], (partnerCustom || [])[qi]);
     counts[kind]++;
     return {
       n: qi + 1, q: item.q, kind: kind,
-      mine: labelsForLocal(qi, mine),
-      theirs: labelsForLocal(qi, theirs),
-      shared: kind === "partial" ? labelsForLocal(qi, mine & theirs) : []
+      mine: labelsForLocal(qi, mine, (myCustom || [])[qi]),
+      theirs: labelsForLocal(qi, theirs, (partnerCustom || [])[qi]),
+      shared: kind === "partial" && mine !== CUSTOM && theirs !== CUSTOM ? labelsForLocal(qi, mine & theirs) : []
     };
   });
   return {
@@ -432,8 +446,10 @@ async function loadComparisonAndRender(retried) {
   }
   var myAnswers, partnerAnswers;
   try {
-    myAnswers = decryptAnswers(cmp.myCipher);
-    partnerAnswers = decryptAnswers(cmp.partnerCipher);
+    var minePack = decryptAnswers(cmp.myCipher);
+    var partnerPack = decryptAnswers(cmp.partnerCipher);
+    myAnswers = minePack.a; partnerAnswers = partnerPack.a;
+    var myCustom = minePack.c, partnerCustom = partnerPack.c;
     cmp.me = decryptName(cmp.meNameCipher, state.myName || "Tú");
     cmp.partner = decryptName(cmp.partnerNameCipher, "Tu pareja");
   } catch (e) {
@@ -442,7 +458,7 @@ async function loadComparisonAndRender(retried) {
   if (!validAnswersLocal(myAnswers) || !validAnswersLocal(partnerAnswers)) {
     throw new Error("No se pudieron descifrar las respuestas. Vuelve a entrar a la sala con el código.");
   }
-  renderResults(buildComparisonLocal(cmp, myAnswers, partnerAnswers));
+  renderResults(buildComparisonLocal(cmp, myAnswers, partnerAnswers, myCustom, partnerCustom));
 }
 
 /* ---------- Recuperar la sala tras un reinicio ----------
@@ -765,6 +781,24 @@ function buildQuiz() {
     dep.innerHTML = '<span class="box">✓</span><span class="opt-label">Depende</span>';
     dep.addEventListener("click", function () { toggleDepends(qi); });
     opts.appendChild(dep);
+    var cus = document.createElement("button");
+    cus.type = "button"; cus.className = "opt custom";
+    cus.setAttribute("aria-pressed", "false");
+    cus.dataset.q = qi; cus.dataset.bit = "custom";
+    cus.innerHTML = '<span class="box">✓</span><span class="opt-label">Otra respuesta…</span>';
+    cus.addEventListener("click", function () { toggleCustom(qi); });
+    opts.appendChild(cus);
+    var cusInput = document.createElement("input");
+    cusInput.type = "text"; cusInput.maxLength = 80;
+    cusInput.className = "text-input hidden"; cusInput.id = "custom-" + qi;
+    cusInput.placeholder = "Escribe tu respuesta…";
+    cusInput.value = (state.custom && state.custom[qi]) || "";
+    cusInput.addEventListener("input", function () {
+      state.custom[qi] = cusInput.value;
+      if (cusInput.value.trim()) state.answers[qi] = CUSTOM;
+      refreshCard(qi); saveDraft();
+    });
+    card.appendChild(cusInput);
     card.appendChild(opts);
     var hint = document.createElement("p");
     hint.className = "qhint";
@@ -783,10 +817,13 @@ function refreshCard(qi) {
   card.querySelectorAll(".opt").forEach(function (b) {
     var on;
     if (b.dataset.bit === "depends") on = (val === DEPENDS);
+    else if (b.dataset.bit === "custom") on = (val === CUSTOM);
     else on = (val !== DEPENDS) && ((val & parseInt(b.dataset.bit, 10)) !== 0);
     b.setAttribute("aria-pressed", on ? "true" : "false");
   });
   card.classList.toggle("answered", val !== 0);
+  var ci = document.getElementById("custom-" + qi);
+  if (ci) ci.classList.toggle("hidden", val !== CUSTOM);
   updateProgress();
 }
 
@@ -810,6 +847,14 @@ function toggleOption(qi, bit) {
   saveDraft();
 }
 
+function toggleCustom(qi) {
+  if (state.answers[qi] === CUSTOM) { state.answers[qi] = 0; }
+  else {
+    state.answers[qi] = CUSTOM;
+    setTimeout(function () { var i = document.getElementById("custom-" + qi); if (i) i.focus(); }, 50);
+  }
+  setHint(qi, ""); refreshCard(qi); saveDraft();
+}
 function toggleDepends(qi) {
   state.answers[qi] = (state.answers[qi] === DEPENDS) ? 0 : DEPENDS;
   setHint(qi, "");
@@ -817,7 +862,11 @@ function toggleDepends(qi) {
   saveDraft();
 }
 
-function answeredCount() { return state.answers.filter(function (a) { return a !== 0; }).length; }
+function answeredCount() {
+  return state.answers.filter(function (a, i) {
+    return a !== 0 && (a !== CUSTOM || String((state.custom || [])[i] || "").trim());
+  }).length;
+}
 
 var finishBtn = document.getElementById("finishBtn");
 var finishNote = document.getElementById("finishNote");
@@ -1156,7 +1205,7 @@ function downloadBlob(blob) {
 function saveDraft() {
   try {
     localStorage.setItem("cq-draft", JSON.stringify({
-      code: state.code, date: state.date, answers: state.answers
+      code: state.code, date: state.date, answers: state.answers, custom: state.custom
     }));
   } catch (e) {}
 }
@@ -1165,7 +1214,8 @@ function loadDraft() {
     var d = JSON.parse(localStorage.getItem("cq-draft") || "null");
     if (d && d.code === state.code && d.date === state.date &&
         Array.isArray(d.answers) && d.answers.length === 10 &&
-        d.answers.every(function (v) { return Number.isInteger(v) && v >= 0 && v <= 16; })) {
+        d.answers.every(function (v) { return Number.isInteger(v) && v >= 0 && v <= 32; })) {
+      state.custom = Array.isArray(d.custom) ? d.custom : [];
       return d.answers;
     }
   } catch (e) {}
