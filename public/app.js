@@ -1202,7 +1202,12 @@ function loadHistory() {
 function recordResult(cmp) {
   try {
     var h = loadHistory().filter(function (e) { return e.date !== cmp.date; });
-    h.push({ date: cmp.date, theme: cmp.themeName, score: cmp.score });
+    var entry = { date: cmp.date, theme: cmp.themeName, score: cmp.score };
+    if (cmp.results) entry.answers = cmp.results.map(function (r) {
+      return { q: r.q, mine: r.mine, theirs: r.theirs, kind: r.kind };
+    });
+    if (cmp.partner) entry.partner = cmp.partner;
+    h.push(entry);
     h.sort(function (a, b) { return a.date < b.date ? -1 : 1; });
     if (h.length > 60) h = h.slice(h.length - 60);
     localStorage.setItem("cq-history", JSON.stringify(h));
@@ -1247,6 +1252,11 @@ function renderStreak() {
     left.appendChild(th); left.appendChild(dt);
     var sc = document.createElement("div"); sc.className = "h-score"; sc.textContent = e.score + " de 10";
     row.appendChild(left); row.appendChild(sc);
+    if (e.answers && e.answers.length) {
+      row.style.cursor = "pointer";
+      row.title = "Ver respuestas";
+      row.addEventListener("click", function () { showHistoryAnswers(e); });
+    }
     list.appendChild(row);
   });
   panel.classList.remove("hidden");
@@ -1668,3 +1678,26 @@ document.getElementById("infoConfigBtn").addEventListener("click", function () {
   msg.className = "msg ok";
 });
 if (!tabsLocked) activateTab("inicio");
+
+// Respuestas guardadas en este teléfono, desde racha (1.4.1).
+function showHistoryAnswers(e) {
+  var old = document.getElementById("histAnswersOverlay");
+  if (old) old.remove();
+  var ov = document.createElement("div");
+  ov.id = "histAnswersOverlay"; ov.className = "guide-overlay";
+  var card = document.createElement("div"); card.className = "guide-card";
+  var h = document.createElement("h2"); h.textContent = e.theme + " · " + e.score + " de 10";
+  card.appendChild(h);
+  e.answers.forEach(function (r, i) {
+    var p = document.createElement("p");
+    p.textContent = (i + 1) + ". " + r.q + " — Tú: " + r.mine.join(" · ") +
+      " | " + (e.partner || "Tu pareja") + ": " + r.theirs.join(" · ");
+    card.appendChild(p);
+  });
+  var b = document.createElement("button"); b.className = "btn"; b.textContent = "Cerrar";
+  b.addEventListener("click", function () { ov.remove(); });
+  card.appendChild(b);
+  ov.appendChild(card);
+  ov.addEventListener("click", function (ev) { if (ev.target === ov) ov.remove(); });
+  document.body.appendChild(ov);
+}
