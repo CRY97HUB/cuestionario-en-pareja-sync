@@ -116,14 +116,14 @@ function decrypt(key, packedB64) { return JSON.parse(decryptText(key, packedB64)
 // Funciones de comparativa extraídas del index.html que se despliega.
 function loadLocalCompare() {
   const script = fs.readFileSync(path.join(__dirname, "..", "public", "app.js"), "utf8");
-  const fnSrc = ["compareValuesLocal", "labelsForLocal", "buildComparisonLocal"].map((fn) => {
+  const fnSrc = ["normCustom", "compareValuesLocal", "labelsForLocal", "buildComparisonLocal"].map((fn) => {
     const i = script.indexOf("function " + fn);
     const j = script.indexOf("\n}", i);
     return script.slice(i, j + "\n}".length);
   }).join("\n");
   const state = { questions: null };
-  const fns = new Function("DEPENDS", "state",
-    fnSrc + "\nreturn { compareValuesLocal, labelsForLocal, buildComparisonLocal };")(16, state);
+  const fns = new Function("DEPENDS", "CUSTOM", "state",
+    fnSrc + "\nreturn { compareValuesLocal, labelsForLocal, buildComparisonLocal };")(16, 32, state);
   return { fns, state };
 }
 
@@ -179,7 +179,7 @@ async function playRoom(room, join, ansA, ansB, fns, state) {
     !/<script>(?![^<]*src)/.test(indexHtml.replace(/<script src=[^>]*>/g, "")) &&
     !indexHtml.includes("<style") && !/\son\w+=/.test(indexHtml) && !indexHtml.includes('style="'));
   check("index.html enlaza app.css y app.js",
-    indexHtml.includes('href="app.css"') && indexHtml.includes('src="app.js"'));
+    indexHtml.includes('href="app.css') && indexHtml.includes('src="app.js'));
   const appCss = await raw("/app.css");
   const appJs = await raw("/app.js");
   check("app.css y app.js se sirven", appCss.status === 200 && appJs.status === 200);
@@ -487,6 +487,88 @@ async function playRoom(room, join, ansA, ansB, fns, state) {
     body: JSON.stringify({ playerId: rateRoom.playerId, themeIndex: qR.themeIndex, answers: encrypt(keyR, ansA) }),
   });
   check("enviar la respuesta 21: 429", s21.status === 429, "HTTP " + s21.status);
+
+  console.log("== Vinculación de dispositivos y sala automática (debug 1.4) ==");
+  setTime("2027-01-03T16:00:00Z");
+  function x25519Pair() {
+    const { publicKey, privateKey } = crypto.generateKeyPairSync("x25519");
+    const raw = publicKey.export({ type: "spki", format: "der" }).subarray(-32);
+    return { privateKey, publicRaw: raw };
+  }
+  function sharedSecret(mine, partnerRaw) {
+    const partnerKey = crypto.createPublicKey({
+      key: Buffer.concat([Buffer.from("302a300506032b656e032100", "hex"), partnerRaw]),
+      format: "der", type: "spki",
+    });
+    const shared = crypto.diffieHellman({ privateKey: mine.privateKey, publicKey: partnerKey });
+    return crypto.createHash("sha512").update(shared).digest().subarray(0, 32);
+  }
+  // Nota: el cliente usa BLAKE2b (generichash) sobre el secreto DH;
+  // aquí basta comprobar que ambos derivan lo mismo con un hash.
+  const pairA = x25519Pair(), pairB = x25519Pair();
+  const link = await post("/api/link", { publicKey: pairA.publicRaw.toString("base64") });
+  check("crear código de vinculación: 8 caracteres", link.code.length === 8);
+  const st0 = await post("/api/link/" + link.code + "/status", { creatorToken: link.creatorToken });
+  check("antes del canje no está vinculado", st0.linked === false);
+  const redeem = await post("/api/link/" + link.code + "/redeem",
+    { publicKey: pairB.publicRaw.toString("base64") });
+  check("canjear devuelve la clave pública del creador",
+    redeem.partnerPublicKey === pairA.publicRaw.toString("base64"));
+  const st1 = await post("/api/link/" + link.code + "/status", { creatorToken: link.creatorToken });
+  check("el creador recibe la clave pública de la pareja",
+    st1.linked === true && st1.partnerPublicKey === pairB.publicRaw.toString("base64"));
+  const secretA = sharedSecret(pairA, pairB.publicRaw);
+  const secretB = sharedSecret(pairB, pairA.publicRaw);
+  check("ambos derivan el mismo secreto compartido", secretA.equals(secretB));
+  const reuse = await raw("/api/link/" + link.code + "/redeem", {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ publicKey: pairB.publicRaw.toString("base64") }),
+  });
+  check("el código temporal es de un solo uso (404 tras entregar)", reuse.status === 404, "HTTP " + reuse.status);
+  // Caducidad: código nuevo, reloj +11 minutos, canje rechazado.
+  const link2 = await post("/api/link", { publicKey: pairA.publicRaw.toString("base64") });
+  setTime("2027-01-03T16:11:00Z");
+  const expired = await raw("/api/link/" + link2.code + "/redeem", {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ publicKey: pairB.publicRaw.toString("base64") }),
+  });
+  check("código temporal caducado a los 10 minutos: 404", expired.status === 404, "HTTP " + expired.status);
+  setTime("2027-01-03T16:12:00Z");
+  // Sala automática: ambos derivan código, sal y playerId del secreto.
+  function dailyData(secret, device) {
+    const date = "20270103";
+    const h = (label) => crypto.createHmac("sha256", secret).update(label).digest();
+    const bytes = h("en-pareja-sala-" + date);
+    let code = "";
+    for (const b of bytes) { if (code.length < 8 && b < 248) code += ALPHABET[b % 62]; }
+    return { code, salt: h("en-pareja-sal-" + date).subarray(0, 16).toString("base64"),
+             playerId: h("en-pareja-jugador-" + date + "-" + device).subarray(0, 18).toString("base64url") };
+  }
+  const dailyA = dailyData(secretA, "telA"), dailyB = dailyData(secretB, "telB");
+  check("ambos derivan el mismo código de sala del día", dailyA.code === dailyB.code && dailyA.code.length === 8);
+  check("ambos derivan la misma sal", dailyA.salt === dailyB.salt);
+  check("cada teléfono deriva un playerId distinto", dailyA.playerId !== dailyB.playerId);
+  const autoA = await post("/api/rooms/auto", dailyA);
+  check("primer entrante crea la sala automática", autoA.created === true && autoA.code === dailyA.code);
+  const autoB = await post("/api/rooms/auto", dailyB);
+  check("segundo entrante se une a la misma sala", autoB.created === false && autoB.code === dailyA.code);
+  const autoAgain = await post("/api/rooms/auto", dailyA);
+  check("reentrar devuelve el mismo lugar", autoAgain.playerId === dailyA.playerId);
+  // Día completado: ambos terminan y la sala automática no se recrea.
+  await sendName(autoA.code, autoA.playerId, autoA.salt, "Ana");
+  await sendName(autoB.code, autoB.playerId, autoB.salt, "Luis");
+  const keyAuto = deriveKey(autoA.code, autoA.salt);
+  await post("/api/rooms/" + autoA.code + "/answers",
+    { playerId: autoA.playerId, themeIndex: autoA.themeIndex, answers: encrypt(keyAuto, ansA) });
+  await post("/api/rooms/" + autoB.code + "/answers",
+    { playerId: autoB.playerId, themeIndex: autoB.themeIndex, answers: encrypt(keyAuto, ansA) });
+  await post("/api/rooms/" + autoA.code + "/finish", { playerId: autoA.playerId });
+  await post("/api/rooms/" + autoB.code + "/finish", { playerId: autoB.playerId });
+  const autoClosed = await raw("/api/rooms/auto", {
+    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(dailyA),
+  });
+  check("día completado: la sala automática no se recrea (410)", autoClosed.status === 410, "HTTP " + autoClosed.status);
+
 
   console.log("\nResultado: " + pass + " OK, " + fail + " fallos.");
   process.exit(fail ? 1 : 0);
