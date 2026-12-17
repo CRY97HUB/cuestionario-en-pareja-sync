@@ -375,7 +375,7 @@ app.get("/api/today", (req, res) => {
   const info = todayInfo();
   if (!info) return res.status(503).json({ error: "Hoy no hay cuestionario. El nuevo tema se activará a medianoche." });
   const { date, themeIndex, theme } = info;
-  res.json({ date, themeIndex, themeName: theme.name, questions: theme.questions });
+  res.json({ date, themeIndex, themeName: theme.name, questions: theme.questions, serverNow: Date.now() });
 });
 
 // Crear sala (paso 1 de 2): {} -> { code, playerId, salt, date, themeName }
