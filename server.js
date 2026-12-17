@@ -73,6 +73,8 @@ app.use((req, res, next) => {
   next();
 });
 
+// serverNow en toda respuesta: el reloj del cliente se rige por el servidor.
+app.use((req, res, next) => { const j = res.json.bind(res); res.json = (o) => j(o && typeof o === "object" ? { ...o, serverNow: Date.now() } : o); next(); });
 app.use(express.json({ limit: "64kb" }));
 app.use(express.static(path.join(__dirname, "public")));
 
