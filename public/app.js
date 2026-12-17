@@ -1694,7 +1694,7 @@ function showHistoryAnswers(e) {
       " | " + (e.partner || "Tu pareja") + ": " + r.theirs.join(" · ");
     card.appendChild(p);
   });
-  var b = document.createElement("button"); b.className = "ghost"; b.textContent = "Cerrar";
+  var b = document.createElement("button"); b.className = "btn"; b.textContent = "Cerrar";
   b.addEventListener("click", function () { ov.remove(); });
   card.appendChild(b);
   ov.appendChild(card);
