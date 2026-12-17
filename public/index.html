@@ -9,7 +9,7 @@
     <link rel="apple-touch-icon" href="icon-192.png" />
     <link rel="manifest" href="manifest.json" />
     <title>Cuestionario en pareja · Sala sincronizada</title>
-    <link rel="stylesheet" href="app.css?v=debug142c" />
+    <link rel="stylesheet" href="app.css?v=debug142d" />
   </head>
   <body>
     <!-- Tarjeta de medianoche: solo se muestra cuando hoy no hay tema. -->
@@ -45,6 +45,27 @@
         </section>
 
         <!-- Racha e historial: solo en este teléfono, sin cuentas. -->
+        <section class="panel" id="togetherPanel">
+          <h2>Tiempo juntos</h2>
+          <p class="streak-big" id="togetherLine">Guarden su fecha y vean cuánto llevan juntos.</p>
+          <p class="sub" id="togetherNote"></p>
+          <div id="specialDatesList"></div>
+          <div class="btn-row two">
+            <button class="btn ghost" id="togetherSetBtn">Nuestra fecha</button>
+            <button class="btn ghost" id="specialAddBtn">Agregar fecha destacada</button>
+          </div>
+          <div class="hidden" id="specialForm">
+            <label class="field-label" for="specialNameInput">Nombre</label>
+            <input class="text-input" id="specialNameInput" type="text" maxlength="40" placeholder="Ej.: Primer beso" />
+            <label class="field-label" for="specialDateInput">Fecha</label>
+            <input class="text-input" id="specialDateInput" type="date" />
+            <div class="btn-row">
+              <button class="btn" id="specialSaveBtn">Guardar</button>
+            </div>
+          </div>
+          <p class="msg" id="specialMsg"></p>
+        </section>
+
         <section class="panel hidden" id="streakPanel">
           <h2>Su racha</h2>
           <p class="streak-big" id="streakLine"></p>
@@ -240,6 +261,6 @@
          cargarse antes del script principal. -->
     <script src="libsodium.js"></script>
     <script src="libsodium-wrappers.js"></script>
-    <script src="app.js?v=debug142c"></script>
+    <script src="app.js?v=debug142d"></script>
   </body>
 </html>

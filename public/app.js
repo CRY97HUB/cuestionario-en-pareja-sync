@@ -1694,3 +1694,84 @@ function showHistoryAnswers(e) {
   ov.addEventListener("click", function (ev) { if (ev.target === ov) ov.remove(); });
   document.body.appendChild(ov);
 }
+
+/* ---------- Tiempo juntos y fechas destacadas (1.4.2) ----------
+ * Solo en este teléfono: fecha de inicio, contador, aniversario
+ * anual y fechas propias con aviso el día. Reloj del servidor. */
+function loadSpecial() {
+  try { return JSON.parse(localStorage.getItem("cq-special-dates") || "[]"); } catch (e) { return []; }
+}
+function saveSpecial(list) { try { localStorage.setItem("cq-special-dates", JSON.stringify(list)); } catch (e) {} }
+function cubaDateParts() {
+  var d = new Date(serverNowMs() - 4 * 3600 * 1000);
+  return { y: d.getUTCFullYear(), m: d.getUTCMonth() + 1, d: d.getUTCDate() };
+}
+function daysBetween(a, b) {
+  return Math.round((Date.UTC(b.y, b.m - 1, b.d) - Date.UTC(a.y, a.m - 1, a.d)) / 86400000);
+}
+function parseDateStr(str) {
+  var p = String(str || "").split("-"); if (p.length !== 3) return null;
+  return { y: +p[0], m: +p[1], d: +p[2] };
+}
+function fmtYearsMonths(days) {
+  var y = Math.floor(days / 365), rest = days % 365, mo = Math.floor(rest / 30), d = rest % 30, parts = [];
+  if (y) parts.push(y + (y === 1 ? " año" : " años"));
+  if (mo) parts.push(mo + (mo === 1 ? " mes" : " meses"));
+  if (d || !parts.length) parts.push(d + (d === 1 ? " día" : " días"));
+  return parts.join(", ");
+}
+function renderTogether() {
+  var line = document.getElementById("togetherLine"), note = document.getElementById("togetherNote");
+  var list = document.getElementById("specialDatesList");
+  if (!line || !list) return;
+  var today = cubaDateParts(), start = parseDateStr(localStorage.getItem("cq-together-since"));
+  if (start) {
+    var days = daysBetween(start, today);
+    line.innerHTML = "<span>" + fmtYearsMonths(days) + "</span> juntos";
+    note.textContent = (today.m === start.m && today.d === start.d && days > 0)
+      ? "¡Feliz aniversario! Hoy cumplen " + Math.round(days / 365) + " año(s) juntos."
+      : days + " días desde el " + start.d + "/" + start.m + "/" + start.y + ".";
+  }
+  list.innerHTML = "";
+  loadSpecial().forEach(function (e, i) {
+    var dt = parseDateStr(e.date); if (!dt) return;
+    var isToday = today.m === dt.m && today.d === dt.d;
+    var row = document.createElement("div"); row.className = "hist-row";
+    row.innerHTML = "<div><strong></strong><div class='h-date'></div></div>";
+    row.querySelector("strong").textContent = e.name + (isToday ? " — ¡hoy!" : "");
+    row.querySelector(".h-date").textContent = dt.d + "/" + dt.m + "/" + dt.y +
+      " · " + fmtYearsMonths(Math.max(0, daysBetween(dt, today)));
+    var del = document.createElement("button"); del.className = "btn ghost"; del.textContent = "Quitar";
+    del.addEventListener("click", function () { var l = loadSpecial(); l.splice(i, 1); saveSpecial(l); renderTogether(); });
+    row.appendChild(del); list.appendChild(row);
+  });
+}
+var specialMode = "special";
+document.getElementById("togetherSetBtn").addEventListener("click", function () {
+  specialMode = "together";
+  document.getElementById("specialForm").classList.remove("hidden");
+  document.getElementById("specialNameInput").value = "Nuestra fecha";
+  document.getElementById("specialDateInput").value = localStorage.getItem("cq-together-since") || "";
+});
+document.getElementById("specialAddBtn").addEventListener("click", function () {
+  specialMode = "special";
+  document.getElementById("specialForm").classList.remove("hidden");
+  document.getElementById("specialNameInput").value = "";
+  document.getElementById("specialDateInput").value = "";
+});
+document.getElementById("specialSaveBtn").addEventListener("click", function () {
+  var date = document.getElementById("specialDateInput").value;
+  var name = document.getElementById("specialNameInput").value.trim();
+  var msg = document.getElementById("specialMsg");
+  if (!parseDateStr(date)) { msg.textContent = "Elige una fecha."; msg.className = "msg err"; return; }
+  if (specialMode === "together") {
+    try { localStorage.setItem("cq-together-since", date); } catch (e) {}
+  } else {
+    if (!name) { msg.textContent = "Ponle un nombre."; msg.className = "msg err"; return; }
+    var l = loadSpecial(); l.push({ name: name, date: date }); saveSpecial(l);
+  }
+  document.getElementById("specialForm").classList.add("hidden");
+  msg.textContent = "Guardado en este teléfono."; msg.className = "msg ok";
+  renderTogether();
+});
+renderTogether();
