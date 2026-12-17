@@ -9,7 +9,7 @@
     <link rel="apple-touch-icon" href="icon-192.png" />
     <link rel="manifest" href="manifest.json" />
     <title>Cuestionario en pareja · Sala sincronizada</title>
-    <link rel="stylesheet" href="app.css?v=debug143" />
+    <link rel="stylesheet" href="app.css?v=debug142a" />
   </head>
   <body>
     <!-- Tarjeta de medianoche: solo se muestra cuando hoy no hay tema. -->
@@ -32,34 +32,6 @@
       <!-- ============ Pestaña: Inicio ============ -->
       <div class="tab-panel" id="tab-inicio" role="tabpanel" aria-label="Inicio">
 
-        <!-- Sin vincular, este panel es lo primero de Inicio
-             (lo mueve refreshLinkUI en app.js). -->
-        <section class="panel" id="linkPanel">
-          <h2>Vincular dispositivos</h2>
-          <p class="sub" id="linkStatus">Vincula este teléfono con el de tu pareja una sola vez y la sala de cada día se abrirá sola, sin teclear códigos.</p>
-          <div class="btn-row two" id="linkActionsRow">
-            <button class="btn" id="linkCreateBtn">Crear código</button>
-            <button class="btn ghost" id="linkRedeemToggleBtn">Ingresar código</button>
-          </div>
-          <div class="code-box hidden" id="linkCodeBox">
-            <div class="code-label">Código de vinculación (caduca en 10 minutos)</div>
-            <div class="code" id="linkCode">—</div>
-            <div class="btn-row">
-              <a class="btn wa" id="linkWaBtn" href="#" target="_blank" rel="noopener">Enviar por WhatsApp</a>
-            </div>
-          </div>
-          <div class="hidden" id="linkRedeemBox">
-            <label class="field-label" for="linkCodeInput">Código de vinculación de tu pareja</label>
-            <input class="text-input code" id="linkCodeInput" type="text" maxlength="8" placeholder="8 caracteres" autocomplete="off" autocapitalize="off" spellcheck="false" />
-            <div class="btn-row">
-              <button class="btn" id="linkRedeemBtn">Vincular</button>
-            </div>
-          </div>
-          <div class="btn-row hidden" id="unlinkRow">
-            <button class="btn ghost" id="unlinkBtn">Desvincular este teléfono</button>
-          </div>
-          <p class="msg" id="linkMsg"></p>
-        </section>
 
         <section class="panel hidden" id="recoverStreakPanel">
           <h2>Recuperar el día en tu racha</h2>
@@ -160,6 +132,33 @@
 
       <!-- ============ Pestaña: Configuración ============ -->
       <div class="tab-panel hidden" id="tab-config" role="tabpanel" aria-label="Configuración">
+        <!-- Vínculo de dispositivos: en Configuración (1.4.2). -->
+        <section class="panel" id="linkPanel">
+          <h2>Vincular dispositivos</h2>
+          <p class="sub" id="linkStatus">Vincula este teléfono con el de tu pareja una sola vez y la sala de cada día se abrirá sola, sin teclear códigos.</p>
+          <div class="btn-row two" id="linkActionsRow">
+            <button class="btn" id="linkCreateBtn">Crear código</button>
+            <button class="btn ghost" id="linkRedeemToggleBtn">Ingresar código</button>
+          </div>
+          <div class="code-box hidden" id="linkCodeBox">
+            <div class="code-label">Código de vinculación (caduca en 10 minutos)</div>
+            <div class="code" id="linkCode">—</div>
+            <div class="btn-row">
+              <a class="btn wa" id="linkWaBtn" href="#" target="_blank" rel="noopener">Enviar por WhatsApp</a>
+            </div>
+          </div>
+          <div class="hidden" id="linkRedeemBox">
+            <label class="field-label" for="linkCodeInput">Código de vinculación de tu pareja</label>
+            <input class="text-input code" id="linkCodeInput" type="text" maxlength="8" placeholder="8 caracteres" autocomplete="off" autocapitalize="off" spellcheck="false" />
+            <div class="btn-row">
+              <button class="btn" id="linkRedeemBtn">Vincular</button>
+            </div>
+          </div>
+          <div class="btn-row hidden" id="unlinkRow">
+            <button class="btn ghost" id="unlinkBtn">Desvincular este teléfono</button>
+          </div>
+          <p class="msg" id="linkMsg"></p>
+        </section>
         <section class="panel panel-flush">
           <h2>Tu nombre</h2>
           <p class="sub">Así te verá tu pareja en la sala.</p>
@@ -207,7 +206,7 @@
         <div class="how">
           <h2>Cómo se juega entre dos teléfonos</h2>
           <ol class="steps">
-            <li><span class="step-n">1</span><p><strong>Vinculen sus dispositivos una sola vez</strong> desde Inicio: uno toca «Crear código» y el otro «Ingresar código» con ese código, antes de que caduque en 10 minutos.</p></li>
+            <li><span class="step-n">1</span><p><strong>Vinculen sus dispositivos una sola vez</strong> desde Configuración: uno toca «Crear código» y el otro «Ingresar código» con ese código, antes de que caduque en 10 minutos.</p></li>
             <li><span class="step-n">2</span><p><strong>Cada día, en la pestaña Jugar toquen «Responder cuestionario».</strong> La sala de hoy se abre sola en los dos teléfonos, sin teclear códigos. El tema cambia a medianoche, hora de Cuba.</p></li>
             <li><span class="step-n">3</span><p><strong>Cada quien responde en su teléfono:</strong> 1 o 2 respuestas por pregunta, o <strong>Depende</strong>. Son 10 preguntas y el avance se guarda en el teléfono.</p></li>
             <li><span class="step-n">4</span><p><strong>La comparación aparece sola</strong> en cuanto los dos terminan. Se queda en pantalla hasta que pulsen <strong>Terminar</strong>; la sala se cierra cuando los dos lo pulsan o a los 10 minutos.</p></li>
@@ -241,6 +240,6 @@
          cargarse antes del script principal. -->
     <script src="libsodium.js"></script>
     <script src="libsodium-wrappers.js"></script>
-    <script src="app.js?v=debug143"></script>
+    <script src="app.js?v=debug142a"></script>
   </body>
 </html>
