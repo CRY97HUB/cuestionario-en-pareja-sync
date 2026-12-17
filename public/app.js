@@ -86,9 +86,10 @@ function serverNowMs() { return Date.now() + serverOffsetMs; }
       });
       if (currentSeason() === "navidad") startSnow();
 var DEPENDS = 16;
+var CUSTOM = 32;
 var state = {
   code: null, playerId: null, myName: "", date: "", themeName: "", themeIndex: null,
-  questions: [], answers: [], pollTimer: null
+  questions: [], answers: [], custom: [], pollTimer: null
 };
 
 /* ---------- Fecha y cuenta atrás ---------- */
@@ -231,7 +232,7 @@ function show(id) {
     // pestaña Jugar y resto bloqueado; de la comparativa solo
     // se sale con Terminar, como siempre.
     activateTab("jugar");
-    setTabsLocked(true);
+    setTabsLocked(false); // 1.4.2: pestañas libres en partida
     document.getElementById(id).scrollIntoView({ behavior: "smooth", block: "start" });
   }
 }
@@ -341,8 +342,12 @@ function decryptText(packedB64) {
   var pt = sodium.crypto_aead_chacha20poly1305_ietf_decrypt(null, ct, null, nonce, roomKey);
   return sodium.to_string(pt);
 }
-function encryptAnswers(answers) { return encryptText(JSON.stringify(answers)); }
-function decryptAnswers(packedB64) { return JSON.parse(decryptText(packedB64)); }
+function encryptAnswers(answers) { return encryptText(JSON.stringify({ a: answers, c: state.custom || [] })); }
+function decryptAnswers(packedB64) {
+  var v = JSON.parse(decryptText(packedB64));
+  if (Array.isArray(v)) return { a: v, c: [] };
+  return { a: v.a || [], c: v.c || [] };
+}
 /* Nombre cifrado igual que las respuestas (1.3.1): el servidor
  * solo guarda nameCipher. Se envía en el paso 2 de crear/unirse,
  * cuando ya hay código+sal para derivar la clave. */
@@ -365,7 +370,7 @@ async function sendNameCipher(code, playerId, name) {
 }
 function validAnswersLocal(values) {
   if (!Array.isArray(values) || values.length !== 10) return false;
-  return values.every(function (v) { return Number.isInteger(v) && v >= 1 && v <= 16; });
+  return values.every(function (v) { return Number.isInteger(v) && v >= 1 && v <= 32; });
 }
 
 /* ---------- Comparativa en local ----------
@@ -374,12 +379,21 @@ function validAnswersLocal(values) {
  * respuestas con la clave de la sala y compara aquí, con la
  * misma lógica de siempre: igual = perfecta; comparten al
  * menos una respuesta y ninguna es «Depende» = parcial. */
-function compareValuesLocal(a, b) {
+function normCustom(t) {
+  return String(t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase().trim().replace(/\s+/g, " ");
+}
+function compareValuesLocal(a, b, ca, cb) {
+  if (a === CUSTOM && b === CUSTOM)
+    return normCustom(ca) && normCustom(ca) === normCustom(cb) ? "perfect" : "partial";
+  if (a === CUSTOM || b === CUSTOM)
+    return (a === DEPENDS || b === DEPENDS) ? "none" : "partial";
   if (a === b) return "perfect";
   if (a !== DEPENDS && b !== DEPENDS && (a & b) !== 0) return "partial";
   return "none";
 }
-function labelsForLocal(qi, val) {
+function labelsForLocal(qi, val, customText) {
+  if (val === CUSTOM) return [customText || "Respuesta personalizada"];
   if (val === DEPENDS) return ["Depende"];
   var out = [];
   state.questions[qi].o.forEach(function (label, oi) {
@@ -387,17 +401,17 @@ function labelsForLocal(qi, val) {
   });
   return out;
 }
-function buildComparisonLocal(cmp, myAnswers, partnerAnswers) {
+function buildComparisonLocal(cmp, myAnswers, partnerAnswers, myCustom, partnerCustom) {
   var counts = { perfect: 0, partial: 0, none: 0 };
   var results = state.questions.map(function (item, qi) {
     var mine = myAnswers[qi], theirs = partnerAnswers[qi];
-    var kind = compareValuesLocal(mine, theirs);
+    var kind = compareValuesLocal(mine, theirs, (myCustom || [])[qi], (partnerCustom || [])[qi]);
     counts[kind]++;
     return {
       n: qi + 1, q: item.q, kind: kind,
-      mine: labelsForLocal(qi, mine),
-      theirs: labelsForLocal(qi, theirs),
-      shared: kind === "partial" ? labelsForLocal(qi, mine & theirs) : []
+      mine: labelsForLocal(qi, mine, (myCustom || [])[qi]),
+      theirs: labelsForLocal(qi, theirs, (partnerCustom || [])[qi]),
+      shared: kind === "partial" && mine !== CUSTOM && theirs !== CUSTOM ? labelsForLocal(qi, mine & theirs) : []
     };
   });
   return {
@@ -432,8 +446,10 @@ async function loadComparisonAndRender(retried) {
   }
   var myAnswers, partnerAnswers;
   try {
-    myAnswers = decryptAnswers(cmp.myCipher);
-    partnerAnswers = decryptAnswers(cmp.partnerCipher);
+    var minePack = decryptAnswers(cmp.myCipher);
+    var partnerPack = decryptAnswers(cmp.partnerCipher);
+    myAnswers = minePack.a; partnerAnswers = partnerPack.a;
+    var myCustom = minePack.c, partnerCustom = partnerPack.c;
     cmp.me = decryptName(cmp.meNameCipher, state.myName || "Tú");
     cmp.partner = decryptName(cmp.partnerNameCipher, "Tu pareja");
   } catch (e) {
@@ -442,7 +458,7 @@ async function loadComparisonAndRender(retried) {
   if (!validAnswersLocal(myAnswers) || !validAnswersLocal(partnerAnswers)) {
     throw new Error("No se pudieron descifrar las respuestas. Vuelve a entrar a la sala con el código.");
   }
-  renderResults(buildComparisonLocal(cmp, myAnswers, partnerAnswers));
+  renderResults(buildComparisonLocal(cmp, myAnswers, partnerAnswers, myCustom, partnerCustom));
 }
 
 /* ---------- Recuperar la sala tras un reinicio ----------
@@ -765,6 +781,24 @@ function buildQuiz() {
     dep.innerHTML = '<span class="box">✓</span><span class="opt-label">Depende</span>';
     dep.addEventListener("click", function () { toggleDepends(qi); });
     opts.appendChild(dep);
+    var cus = document.createElement("button");
+    cus.type = "button"; cus.className = "opt custom";
+    cus.setAttribute("aria-pressed", "false");
+    cus.dataset.q = qi; cus.dataset.bit = "custom";
+    cus.innerHTML = '<span class="box">✓</span><span class="opt-label">Otra respuesta…</span>';
+    cus.addEventListener("click", function () { toggleCustom(qi); });
+    opts.appendChild(cus);
+    var cusInput = document.createElement("input");
+    cusInput.type = "text"; cusInput.maxLength = 80;
+    cusInput.className = "text-input hidden"; cusInput.id = "custom-" + qi;
+    cusInput.placeholder = "Escribe tu respuesta…";
+    cusInput.value = (state.custom && state.custom[qi]) || "";
+    cusInput.addEventListener("input", function () {
+      state.custom[qi] = cusInput.value;
+      if (cusInput.value.trim()) state.answers[qi] = CUSTOM;
+      refreshCard(qi); saveDraft();
+    });
+    card.appendChild(cusInput);
     card.appendChild(opts);
     var hint = document.createElement("p");
     hint.className = "qhint";
@@ -783,10 +817,13 @@ function refreshCard(qi) {
   card.querySelectorAll(".opt").forEach(function (b) {
     var on;
     if (b.dataset.bit === "depends") on = (val === DEPENDS);
+    else if (b.dataset.bit === "custom") on = (val === CUSTOM);
     else on = (val !== DEPENDS) && ((val & parseInt(b.dataset.bit, 10)) !== 0);
     b.setAttribute("aria-pressed", on ? "true" : "false");
   });
   card.classList.toggle("answered", val !== 0);
+  var ci = document.getElementById("custom-" + qi);
+  if (ci) ci.classList.toggle("hidden", val !== CUSTOM);
   updateProgress();
 }
 
@@ -810,6 +847,14 @@ function toggleOption(qi, bit) {
   saveDraft();
 }
 
+function toggleCustom(qi) {
+  if (state.answers[qi] === CUSTOM) { state.answers[qi] = 0; }
+  else {
+    state.answers[qi] = CUSTOM;
+    setTimeout(function () { var i = document.getElementById("custom-" + qi); if (i) i.focus(); }, 50);
+  }
+  setHint(qi, ""); refreshCard(qi); saveDraft();
+}
 function toggleDepends(qi) {
   state.answers[qi] = (state.answers[qi] === DEPENDS) ? 0 : DEPENDS;
   setHint(qi, "");
@@ -817,7 +862,11 @@ function toggleDepends(qi) {
   saveDraft();
 }
 
-function answeredCount() { return state.answers.filter(function (a) { return a !== 0; }).length; }
+function answeredCount() {
+  return state.answers.filter(function (a, i) {
+    return a !== 0 && (a !== CUSTOM || String((state.custom || [])[i] || "").trim());
+  }).length;
+}
 
 var finishBtn = document.getElementById("finishBtn");
 var finishNote = document.getElementById("finishNote");
@@ -1156,7 +1205,7 @@ function downloadBlob(blob) {
 function saveDraft() {
   try {
     localStorage.setItem("cq-draft", JSON.stringify({
-      code: state.code, date: state.date, answers: state.answers
+      code: state.code, date: state.date, answers: state.answers, custom: state.custom
     }));
   } catch (e) {}
 }
@@ -1165,7 +1214,8 @@ function loadDraft() {
     var d = JSON.parse(localStorage.getItem("cq-draft") || "null");
     if (d && d.code === state.code && d.date === state.date &&
         Array.isArray(d.answers) && d.answers.length === 10 &&
-        d.answers.every(function (v) { return Number.isInteger(v) && v >= 0 && v <= 16; })) {
+        d.answers.every(function (v) { return Number.isInteger(v) && v >= 0 && v <= 32; })) {
+      state.custom = Array.isArray(d.custom) ? d.custom : [];
       return d.answers;
     }
   } catch (e) {}
@@ -1419,18 +1469,8 @@ function refreshLinkUI() {
   var linked = !!localStorage.getItem("cq-link-secret");
   // Sin vincular, «Vincular dispositivos» es lo primero de Inicio.
   // Vinculado: solo con quién está vinculado y desvincular, bajo la racha.
-  var linkPanel = document.getElementById("linkPanel");
-  var tabInicio = document.getElementById("tab-inicio");
-  var streakPanel = document.getElementById("streakPanel");
   var linkActions = document.getElementById("linkActionsRow");
   if (linkActions) linkActions.classList.toggle("hidden", linked);
-  if (linkPanel && tabInicio) {
-    if (!linked) {
-      tabInicio.insertBefore(linkPanel, tabInicio.firstChild);
-    } else if (streakPanel && streakPanel.parentNode === tabInicio) {
-      tabInicio.insertBefore(linkPanel, streakPanel.nextSibling);
-    }
-  }
   var playBtn = document.getElementById("playBtn");
   var playNote = document.getElementById("playNote");
   document.getElementById("unlinkRow").classList.toggle("hidden", !linked);
@@ -1439,7 +1479,7 @@ function refreshLinkUI() {
     : "Vincula este teléfono con el de tu pareja una sola vez y la sala de cada día se abrirá sola, sin teclear códigos.";
   if (!linked) {
     playBtn.disabled = true;
-    playNote.textContent = "Vincula los dispositivos en Inicio para poder responder el cuestionario.";
+    playNote.textContent = "Vincula los dispositivos en Configuración para poder responder el cuestionario.";
   } else if (doneTodayLocal()) {
     playBtn.disabled = true;
     playNote.textContent = "Ya respondieron el cuestionario de hoy.";
@@ -1704,3 +1744,104 @@ function showHistoryAnswers(e) {
   ov.addEventListener("click", function (ev) { if (ev.target === ov) ov.remove(); });
   document.body.appendChild(ov);
 }
+
+/* ---------- Tiempo juntos y fechas destacadas (1.4.2) ----------
+ * Solo en este teléfono: fecha de inicio, contador, aniversario
+ * anual y fechas propias con aviso el día. Reloj del servidor. */
+function loadSpecial() {
+  try { return JSON.parse(localStorage.getItem("cq-special-dates") || "[]"); } catch (e) { return []; }
+}
+function saveSpecial(list) { try { localStorage.setItem("cq-special-dates", JSON.stringify(list)); } catch (e) {} }
+function cubaDateParts() {
+  var d = new Date(serverNowMs() - 4 * 3600 * 1000);
+  return { y: d.getUTCFullYear(), m: d.getUTCMonth() + 1, d: d.getUTCDate() };
+}
+function daysBetween(a, b) {
+  return Math.round((Date.UTC(b.y, b.m - 1, b.d) - Date.UTC(a.y, a.m - 1, a.d)) / 86400000);
+}
+function parseDateStr(str) {
+  var p = String(str || "").split("-"); if (p.length !== 3) return null;
+  return { y: +p[0], m: +p[1], d: +p[2] };
+}
+function fmtYearsMonths(days) {
+  var y = Math.floor(days / 365), rest = days % 365, mo = Math.floor(rest / 30), d = rest % 30, parts = [];
+  if (y) parts.push(y + (y === 1 ? " año" : " años"));
+  if (mo) parts.push(mo + (mo === 1 ? " mes" : " meses"));
+  if (d || !parts.length) parts.push(d + (d === 1 ? " día" : " días"));
+  return parts.join(", ");
+}
+function renderTogether() {
+  var line = document.getElementById("togetherLine"), note = document.getElementById("togetherNote");
+  var list = document.getElementById("specialDatesList");
+  if (!line || !list) return;
+  var today = cubaDateParts(), start = parseDateStr(localStorage.getItem("cq-together-since"));
+  if (start) {
+    var days = daysBetween(start, today);
+    line.innerHTML = "<span>" + fmtYearsMonths(days) + "</span> juntos";
+    note.textContent = (today.m === start.m && today.d === start.d && days > 0)
+      ? "¡Feliz aniversario! Hoy cumplen " + Math.round(days / 365) + " año(s) juntos."
+      : days + " días desde el " + start.d + "/" + start.m + "/" + start.y + ".";
+  }
+  list.innerHTML = "";
+  loadSpecial().forEach(function (e, i) {
+    var dt = parseDateStr(e.date); if (!dt) return;
+    var isToday = today.m === dt.m && today.d === dt.d;
+    var row = document.createElement("div"); row.className = "hist-row";
+    row.innerHTML = "<div><strong></strong><div class='h-date'></div></div>";
+    row.querySelector("strong").textContent = e.name + (isToday ? " — ¡hoy!" : "");
+    row.querySelector(".h-date").textContent = dt.d + "/" + dt.m + "/" + dt.y +
+      " · " + fmtYearsMonths(Math.max(0, daysBetween(dt, today)));
+    var del = document.createElement("button"); del.className = "btn ghost"; del.textContent = "Quitar";
+    del.addEventListener("click", function () { var l = loadSpecial(); l.splice(i, 1); saveSpecial(l); renderTogether(); });
+    row.appendChild(del); list.appendChild(row);
+  });
+}
+var specialMode = "special";
+document.getElementById("togetherSetBtn").addEventListener("click", function () {
+  specialMode = "together";
+  document.getElementById("specialForm").classList.remove("hidden");
+  document.getElementById("specialNameInput").value = "Nuestra fecha";
+  document.getElementById("specialDateInput").value = localStorage.getItem("cq-together-since") || "";
+});
+document.getElementById("specialAddBtn").addEventListener("click", function () {
+  specialMode = "special";
+  document.getElementById("specialForm").classList.remove("hidden");
+  document.getElementById("specialNameInput").value = "";
+  document.getElementById("specialDateInput").value = "";
+});
+document.getElementById("specialSaveBtn").addEventListener("click", function () {
+  var date = document.getElementById("specialDateInput").value;
+  var name = document.getElementById("specialNameInput").value.trim();
+  var msg = document.getElementById("specialMsg");
+  if (!parseDateStr(date)) { msg.textContent = "Elige una fecha."; msg.className = "msg err"; return; }
+  if (specialMode === "together") {
+    try { localStorage.setItem("cq-together-since", date); } catch (e) {}
+  } else {
+    if (!name) { msg.textContent = "Ponle un nombre."; msg.className = "msg err"; return; }
+    var l = loadSpecial(); l.push({ name: name, date: date }); saveSpecial(l);
+  }
+  document.getElementById("specialForm").classList.add("hidden");
+  msg.textContent = "Guardado en este teléfono."; msg.className = "msg ok";
+  renderTogether();
+function scheduleSpecialNotifications() {
+  var today = cubaDateParts(), items = [];
+  var start = parseDateStr(localStorage.getItem("cq-together-since"));
+  if (start) items.push({ name: "¡Feliz aniversario!", date: start, body: "Hoy cumplen un año más juntos." });
+  loadSpecial().forEach(function (e) { var d = parseDateStr(e.date); if (d) items.push({ name: e.name, date: d, body: "Hoy es su fecha destacada: " + e.name + "." }); });
+  items.forEach(function (it) {
+    var year = today.y;
+    var when = Date.UTC(year, it.date.m - 1, it.date.d, 4, 0, 5);
+    if (when <= serverNowMs()) when = Date.UTC(year + 1, it.date.m - 1, it.date.d, 4, 0, 5);
+    if (window.EnPareja && EnPareja.scheduleSpecialNotification) {
+      EnPareja.scheduleSpecialNotification(it.name, it.body, String(when));
+    } else if ("Notification" in window && Notification.permission === "granted"
+        && today.m === it.date.m && today.d === it.date.d
+        && localStorage.getItem("cq-special-notified") !== cubaTodayStrLocal() + it.name) {
+      try { new Notification(it.name, { body: it.body, icon: "icon-192.png" }); } catch (e) {}
+      try { localStorage.setItem("cq-special-notified", cubaTodayStrLocal() + it.name); } catch (e) {}
+    }
+  });
+}
+scheduleSpecialNotifications();
+});
+renderTogether();
