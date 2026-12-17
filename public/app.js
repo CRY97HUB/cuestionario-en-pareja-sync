@@ -1,11 +1,13 @@
 "use strict";
+var serverOffsetMs = 0;
+function serverNowMs() { return Date.now() + serverOffsetMs; }
 
       /* Apariencia temporal de temporada (hora de Cuba, UTC-4):
          Navidad 14–25 dic 2026, Fin de año 26–31 dic 2026 hasta
          las 23:59:49, Año Nuevo desde el 31 dic 23:59:50 hasta
          el 2 ene 2027. Fuera de plazo, apariencia normal. */
       function currentSeason() {
-        var cuba = new Date(Date.now() - 4 * 3600 * 1000);
+        var cuba = new Date(serverNowMs() - 4 * 3600 * 1000);
         var t = Date.UTC(cuba.getUTCFullYear(), cuba.getUTCMonth(),
           cuba.getUTCDate(), cuba.getUTCHours(), cuba.getUTCMinutes(),
           cuba.getUTCSeconds());
@@ -90,18 +92,18 @@ var state = {
 };
 
 /* ---------- Fecha y cuenta atrás ---------- */
-var now = new Date();
+var now = new Date(serverNowMs() - 4 * 3600 * 1000);
 var MESES = ["enero","febrero","marzo","abril","mayo","junio","julio","agosto","septiembre","octubre","noviembre","diciembre"];
 var DIAS = ["domingo","lunes","martes","miércoles","jueves","viernes","sábado"];
 document.getElementById("dateChip").textContent =
-  DIAS[now.getDay()] + " " + now.getDate() + " de " + MESES[now.getMonth()];
+  DIAS[now.getUTCDay()] + " " + now.getUTCDate() + " de " + MESES[now.getUTCMonth()];
 /* ---------- Tarjeta de medianoche ----------
  * Cuando hoy no hay tema, la tarjeta cubre la página y difumina
  * lo que queda detrás. A medianoche desaparece sola: el cambio
  * de día se detecta en la cuenta atrás, al volver a la pestaña
  * y con un reintento cada 30 s, por si el teléfono estaba dormido. */
 var noThemeToday = false;
-var lastDay = now.getDate();
+var lastDay = now.getUTCDate();
 function showMidnightOverlay() {
   document.getElementById("midnightOverlay").classList.remove("hidden");
 }
@@ -118,8 +120,6 @@ document.addEventListener("visibilitychange", function () {
 });
 setInterval(function () { if (noThemeToday) retryToday(); }, 30000);
 /* Medianoche de Cuba (UTC-4 fijo): ms hasta el próximo tema. */
-var serverOffsetMs = 0;
-function serverNowMs() { return Date.now() + serverOffsetMs; }
 function msToNextCubaMidnight() {
   var cubaNow = new Date(serverNowMs() - 4 * 60 * 60 * 1000);
   var next = Date.UTC(cubaNow.getUTCFullYear(), cubaNow.getUTCMonth(),
@@ -134,9 +134,9 @@ function fmtCountdown(ms) {
 }
 var lastCubaDay = null;
 function tickCountdown() {
-  var t = new Date();
-  if (t.getDate() !== lastDay) {
-    lastDay = t.getDate();
+  var t = new Date(serverNowMs() - 4 * 3600 * 1000);
+  if (t.getUTCDate() !== lastDay) {
+    lastDay = t.getUTCDate();
     if (noThemeToday) retryToday();
   }
   var cubaDay = cubaTodayStrLocal();
@@ -244,6 +244,7 @@ async function api(path, opts) {
     throw new Error("No se pudo conectar con el servidor. Revisa tu conexión y vuelve a intentarlo.");
   }
   const data = await res.json().catch(function () { return {}; });
+  if (data && data.serverNow) serverOffsetMs = data.serverNow - Date.now();
   if (!res.ok) throw new Error(data.error || "El servidor devolvió un error. Vuelve a intentarlo.");
   return data;
 }
@@ -475,7 +476,7 @@ function clearRoomLocal() {
   clearDraft();
 }
 function cubaTodayStrLocal() {
-  var cubaNow = new Date(Date.now() - 4 * 60 * 60 * 1000);
+  var cubaNow = new Date(serverNowMs() - 4 * 60 * 60 * 1000);
   return "" + cubaNow.getUTCFullYear() +
     String(cubaNow.getUTCMonth() + 1).padStart(2, "0") +
     String(cubaNow.getUTCDate()).padStart(2, "0");
@@ -1237,7 +1238,7 @@ function renderStreak() {
   var panel = document.getElementById("streakPanel");
   var h = loadHistory();
   if (!h.length) { panel.classList.add("hidden"); return; }
-  var streak = computeStreak(h.map(function (e) { return e.date; }), dateStrOf(new Date()));
+  var streak = computeStreak(h.map(function (e) { return e.date; }), cubaTodayStrLocal());
   var line = document.getElementById("streakLine");
   if (streak >= 2) line.innerHTML = "<span>" + streak + " días</span> seguidos jugando";
   else if (streak === 1) line.innerHTML = "<span>1 día</span> de racha. ¡A por el siguiente!";
