@@ -118,11 +118,13 @@ document.addEventListener("visibilitychange", function () {
 });
 setInterval(function () { if (noThemeToday) retryToday(); }, 30000);
 /* Medianoche de Cuba (UTC-4 fijo): ms hasta el próximo tema. */
+var serverOffsetMs = 0;
+function serverNowMs() { return Date.now() + serverOffsetMs; }
 function msToNextCubaMidnight() {
-  var cubaNow = new Date(Date.now() - 4 * 60 * 60 * 1000);
+  var cubaNow = new Date(serverNowMs() - 4 * 60 * 60 * 1000);
   var next = Date.UTC(cubaNow.getUTCFullYear(), cubaNow.getUTCMonth(),
     cubaNow.getUTCDate() + 1, 4, 0, 0);
-  return Math.max(0, next - Date.now());
+  return Math.max(0, next - serverNowMs());
 }
 function fmtCountdown(ms) {
   var s = Math.floor(ms / 1000);
@@ -145,8 +147,7 @@ function tickCountdown() {
     notifyQuestionAvailable();
   }
   lastCubaDay = cubaDay;
-  var next = new Date(t.getFullYear(), t.getMonth(), t.getDate() + 1, 0, 0, 0);
-  var diff = Math.max(0, next - t);
+  var diff = msToNextCubaMidnight();
   var h = Math.floor(diff / 3600000), m = Math.floor(diff % 3600000 / 60000), s = Math.floor(diff % 60000 / 1000);
   var text = String(h).padStart(2, "0") + ":" + String(m).padStart(2, "0") + ":" + String(s).padStart(2, "0");
   document.getElementById("countdown").textContent = text;
@@ -545,6 +546,7 @@ async function restoreRoom(manualCode) {
  * exactamente las preguntas del tema de su sala. */
 async function loadToday() {
   const t = await api("/api/today");
+  if (t.serverNow) serverOffsetMs = t.serverNow - Date.now();
   state.date = t.date;
   state.themeName = t.themeName;
   state.questions = t.questions;
