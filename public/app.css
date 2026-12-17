@@ -28,9 +28,9 @@
   --radius: 22px;
 }
 * { box-sizing: border-box; }
-html { scroll-behavior: smooth; }
+html { scroll-behavior: smooth; background: var(--bg); min-height: 100%; }
 body {
-  margin: 0;
+  margin: 0; min-height: 100vh;
   background:
     radial-gradient(720px 420px at 85% -80px, rgba(240, 86, 143, .14), transparent 60%),
     radial-gradient(820px 520px at -10% 22%, rgba(111, 92, 192, .16), transparent 60%),
