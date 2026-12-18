@@ -1929,7 +1929,11 @@ async function weeklySync() {
   var mine = localStorage.getItem("cq-link-device-id");
   for (var i = 0; i < (data.items || []).length; i++) {
     var item = data.items[i], obj = null;
-    try { obj = weeklyDecrypt(secret, item.cipher, weekId()); } catch (e) { continue; }
+    try { obj = weeklyDecrypt(secret, item.cipher, weekId()); }
+    catch (e) {
+      var prev = new Date(Date.parse(weekId()) - 7 * 86400000).toISOString().slice(0, 10);
+      try { obj = weeklyDecrypt(secret, item.cipher, prev); } catch (e2) { continue; }
+    }
     if (!obj || obj.from === mine) continue;
     if (obj.kind === "gratitude") {
       var hist = weeklyLoad("cq-gratitude-history", []);
@@ -1948,9 +1952,18 @@ async function weeklySync() {
       body: JSON.stringify({ id: item.id }) });
   }
   secret = null;
-  // Reenvío automático: solo lo pendiente sin aviso de entrega.
-  var pend = weeklyLoad("cq-weekly-pending", {});
-  for (var id in pend) { if (!delivered[id]) await weeklySend(pend[id]); }
+  // Reenvío automático solo tras reinicio del servidor y sin
+  // aviso de entrega: el arranque se detecta por health/uptime.
+  try {
+    var health = await api("/api/health");
+    var boot = String(Math.round((Date.parse(health.time) - health.uptimeSec * 1000) / 60000));
+    var lastBoot = localStorage.getItem("cq-server-boot");
+    localStorage.setItem("cq-server-boot", boot);
+    if (lastBoot && lastBoot !== boot) {
+      var pend = weeklyLoad("cq-weekly-pending", {});
+      for (var id in pend) { if (!delivered[id]) await weeklySend(pend[id]); }
+    }
+  } catch (e) {}
   renderWeekly();
 }
 function renderWeekly() {
