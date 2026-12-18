@@ -1763,8 +1763,17 @@ function parseDateStr(str) {
   var p = String(str || "").split("-"); if (p.length !== 3) return null;
   return { y: +p[0], m: +p[1], d: +p[2] };
 }
-function fmtYearsMonths(days) {
-  var y = Math.floor(days / 365), rest = days % 365, mo = Math.floor(rest / 30), d = rest % 30, parts = [];
+function fmtYearsMonths(days, from, to) {
+  var y, mo, d;
+  if (from && to) {
+    y = to.y - from.y; mo = to.m - from.m; d = to.d - from.d;
+    if (d < 0) { mo--; d += new Date(Date.UTC(to.y, to.m - 1, 0)).getUTCDate(); }
+    if (mo < 0) { y--; mo += 12; }
+  } else {
+    y = Math.floor(days / 365); var rest = days % 365;
+    mo = Math.floor(rest / 30); d = rest % 30;
+  }
+  var parts = [];
   if (y) parts.push(y + (y === 1 ? " año" : " años"));
   if (mo) parts.push(mo + (mo === 1 ? " mes" : " meses"));
   if (d || !parts.length) parts.push(d + (d === 1 ? " día" : " días"));
@@ -1777,7 +1786,7 @@ function renderTogether() {
   var today = cubaDateParts(), start = parseDateStr(localStorage.getItem("cq-together-since"));
   if (start) {
     var days = daysBetween(start, today);
-    line.innerHTML = "<span>" + fmtYearsMonths(days) + "</span> juntos";
+    line.innerHTML = "<span>" + fmtYearsMonths(days, start, today) + "</span> juntos";
     note.textContent = (today.m === start.m && today.d === start.d && days > 0)
       ? "¡Feliz aniversario! Hoy cumplen " + Math.round(days / 365) + " año(s) juntos."
       : days + " días desde el " + start.d + "/" + start.m + "/" + start.y + ".";
@@ -1790,7 +1799,7 @@ function renderTogether() {
     row.innerHTML = "<div><strong></strong><div class='h-date'></div></div>";
     row.querySelector("strong").textContent = e.name + (isToday ? " — ¡hoy!" : "");
     row.querySelector(".h-date").textContent = dt.d + "/" + dt.m + "/" + dt.y +
-      " · " + fmtYearsMonths(Math.max(0, daysBetween(dt, today)));
+      " · " + fmtYearsMonths(Math.max(0, daysBetween(dt, today)), dt, today);
     var del = document.createElement("button"); del.className = "btn ghost"; del.textContent = "Quitar";
     del.addEventListener("click", function () { var l = loadSpecial(); l.splice(i, 1); saveSpecial(l); renderTogether(); });
     row.appendChild(del); list.appendChild(row);
