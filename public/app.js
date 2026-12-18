@@ -1995,8 +1995,23 @@ function renderWeekly() {
 async function initWeekly() {
   var panel = document.getElementById("weeklyPanel"); if (!panel) return;
   if (window.EnPareja && EnPareja.scheduleWeeklyNotification) EnPareja.scheduleWeeklyNotification();
-  document.getElementById("heartBoxBtn").addEventListener("click", function () {
-    this.classList.toggle("open"); weeklySync().catch(function () {});
+  document.getElementById("heartBoxBtn").addEventListener("click", async function () {
+    this.classList.toggle("open");
+    await weeklySync().catch(function () {});
+    var hist = weeklyLoad("cq-gratitude-history", []);
+    var cur = hist.filter(function (h) { return h.week === weekId(); })[0] || hist[0];
+    document.getElementById("envelopeText").textContent = cur ? cur.text
+      : "Tu pareja aún no ha enviado la gratitud de esta semana.";
+    var ov = document.getElementById("envelopeOverlay");
+    ov.classList.remove("hidden");
+    setTimeout(function () { document.getElementById("envelopeCard").classList.add("open"); }, 60);
+  });
+  document.getElementById("envelopeCloseBtn").addEventListener("click", function () {
+    document.getElementById("envelopeOverlay").classList.add("hidden");
+    document.getElementById("envelopeCard").classList.remove("open");
+  });
+  document.getElementById("gratitudeHistoryBtn").addEventListener("click", function () {
+    document.getElementById("gratitudeHistory").classList.toggle("hidden");
   });
   document.getElementById("couponCard").addEventListener("click", function () {
     this.classList.toggle("flipped");
@@ -2007,7 +2022,7 @@ async function initWeekly() {
     if (!text) { msg.textContent = "Escribe tu gratitud de esta semana."; return; }
     try {
       var ok = await weeklySend({ kind: "gratitude", week: weekId(),
-        from: localStorage.getItem("cq-link-device-id"), text: text });
+        from: localStorage.getItem("cq-link-device-id"), text: "Esta semana te agradezco por " + text });
       msg.textContent = ok ? "Gratitud enviada cifrada." : "Vincula los dispositivos primero.";
       if (ok) document.getElementById("gratitudeInput").value = "";
     } catch (e) { msg.textContent = "No se pudo enviar. Revisa tu conexión."; }
