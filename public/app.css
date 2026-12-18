@@ -419,3 +419,6 @@ body[data-season="navidad"] .tab-bar {
 .cfg-menu-row{display:flex;justify-content:space-between;align-items:center;width:100%;padding:18px;margin:0 0 12px;border:0;border-radius:20px;background:rgba(255,255,255,.06);color:inherit;font:inherit;font-size:1.1rem;cursor:pointer;text-align:left}
 .cfg-back{background:none;border:0;color:#f0568f;font:inherit;cursor:pointer;padding:6px 0}
 .cfg-view-title{margin:4px 0 14px}
+
+.cfg-menu-label{display:flex;align-items:center;gap:14px}
+.cfg-icon{width:34px;height:28px;flex:0 0 auto}
