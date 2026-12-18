@@ -9,7 +9,7 @@
     <link rel="apple-touch-icon" href="icon-192.png" />
     <link rel="manifest" href="manifest.json" />
     <title>Cuestionario en pareja · Sala sincronizada</title>
-    <link rel="stylesheet" href="app.css?v=debug143a" />
+    <link rel="stylesheet" href="app.css?v=debug143b" />
   </head>
   <body>
     <!-- Tarjeta de medianoche: solo se muestra cuando hoy no hay tema. -->
@@ -69,7 +69,7 @@
         
         <section class="panel" id="weeklyPanel">
           <h2>Gratitud y cupones</h2>
-          <button class="heart-box" id="heartBoxBtn" aria-label="Abrir caja de gratitud">♥</button>
+          <button class="heart-box" id="heartBoxBtn" aria-label="Abrir caja de gratitud"><img src="icon-192.png" alt="" /><span class="bow">🎀</span></button>
           <p class="sub" id="gratitudeLine">Abre la caja para ver lo que tu pareja te agradece.</p>
           <label class="field-label" for="gratitudeInput">Esta semana te agradezco…</label>
           <textarea class="text-input" id="gratitudeInput" maxlength="500" rows="3"></textarea>
@@ -281,6 +281,6 @@
          cargarse antes del script principal. -->
     <script src="libsodium.js"></script>
     <script src="libsodium-wrappers.js"></script>
-    <script src="app.js?v=debug143a"></script>
+    <script src="app.js?v=debug143b"></script>
   </body>
 </html>
