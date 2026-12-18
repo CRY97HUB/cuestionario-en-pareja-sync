@@ -9,7 +9,7 @@
     <link rel="apple-touch-icon" href="icon-192.png" />
     <link rel="manifest" href="manifest.json" />
     <title>Cuestionario en pareja · Sala sincronizada</title>
-    <link rel="stylesheet" href="app.css?v=debug142g" />
+    <link rel="stylesheet" href="app.css?v=debug143a" />
   </head>
   <body>
     <!-- Tarjeta de medianoche: solo se muestra cuando hoy no hay tema. -->
@@ -66,6 +66,26 @@
           <p class="msg" id="specialMsg"></p>
         </section>
 
+        
+        <section class="panel" id="weeklyPanel">
+          <h2>Gratitud y cupones</h2>
+          <button class="heart-box" id="heartBoxBtn" aria-label="Abrir caja de gratitud">♥</button>
+          <p class="sub" id="gratitudeLine">Abre la caja para ver lo que tu pareja te agradece.</p>
+          <label class="field-label" for="gratitudeInput">Esta semana te agradezco…</label>
+          <textarea class="text-input" id="gratitudeInput" maxlength="500" rows="3"></textarea>
+          <div class="btn-row"><button class="btn" id="gratitudeSendBtn">Enviar gratitud</button></div>
+          <div id="gratitudeHistory"></div>
+          <div class="coupon-card" id="couponCard">
+            <div class="coupon-inner" id="couponInner">
+              <div class="coupon-face" id="couponMine">Tu cupón de la semana</div>
+              <div class="coupon-face coupon-back" id="couponTheirs">El cupón de tu pareja</div>
+            </div>
+          </div>
+          <p class="sub">Toca la tarjeta para voltearla.</p>
+          <div class="btn-row"><button class="btn ghost" id="couponRedeemBtn">Canjear mi cupón</button></div>
+          <p class="streak-big" id="couponScore"></p>
+          <p class="msg" id="weeklyMsg"></p>
+        </section>
         <section class="panel hidden" id="streakPanel">
           <h2>Su racha</h2>
           <p class="streak-big" id="streakLine"></p>
@@ -261,6 +281,6 @@
          cargarse antes del script principal. -->
     <script src="libsodium.js"></script>
     <script src="libsodium-wrappers.js"></script>
-    <script src="app.js?v=debug142g"></script>
+    <script src="app.js?v=debug143a"></script>
   </body>
 </html>

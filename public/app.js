@@ -1854,3 +1854,172 @@ function scheduleSpecialNotifications() {
 scheduleSpecialNotifications();
 });
 renderTogether();
+
+/* ---------- Gratitud y cupones semanales (debug 1.4.3) ----------
+ * Todo viaja cifrado E2E (ChaCha20-Poly1305, clave derivada del
+ * secreto vinculado + semana) y solo se almacena en los
+ * dispositivos. El servidor solo releva texto cifrado en un
+ * buzón temporal en memoria (máx. 7 días, borrado al recogerse).
+ * Aviso de entrega guardado localmente; reenvío automático solo
+ * si tras abrir la app no consta entrega (p. ej. reinicio del
+ * servidor). Duplicados descartados por identificador de semana. */
+var COUPONS = [
+  { t: "Un masaje de 15 minutos", p: 2 }, { t: "Prepararle su cena favorita", p: 3 },
+  { t: "Un desayuno en la cama", p: 2 }, { t: "Una carta escrita a mano", p: 1 },
+  { t: "Bailar juntos una canción", p: 1 }, { t: "Un paseo de la mano al atardecer", p: 2 },
+  { t: "Ver su película favorita juntos", p: 2 }, { t: "Un abrazo largo sin prisa", p: 1 },
+  { t: "Prepararle un café o té especial", p: 1 }, { t: "Una noche de juegos en pareja", p: 2 },
+  { t: "Cocinar juntos algo nuevo", p: 3 }, { t: "Decirle tres cosas que admiras de tu pareja", p: 1 }
+];
+function weekId() {
+  var t = cubaDateParts(), d = new Date(Date.UTC(t.y, t.m - 1, t.d));
+  var dow = (d.getUTCDay() + 6) % 7; d.setUTCDate(d.getUTCDate() - dow);
+  return d.toISOString().slice(0, 10);
+}
+function weeklyLoad(key, def) { try { return JSON.parse(localStorage.getItem(key)) || def; } catch (e) { return def; } }
+function weeklySave(key, v) { try { localStorage.setItem(key, JSON.stringify(v)); } catch (e) {} }
+function myCoupon(secret) {
+  var h = linkHash(secret, "en-pareja-cupon-" + weekId() + "-" + localStorage.getItem("cq-link-device-id"));
+  return COUPONS[h[0] % COUPONS.length];
+}
+async function weeklyBox(secret) {
+  return b64(linkHash(secret, "en-pareja-buzon").slice(0, 24)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+function weeklyKey(secret, week) { return linkHash(secret, "en-pareja-clave-semana-" + week); }
+function weeklyEncrypt(secret, obj) {
+  var nonce = sodium.randombytes_buf(12);
+  var ct = sodium.crypto_aead_chacha20poly1305_ietf_encrypt(
+    sodium.from_string(JSON.stringify(obj)), null, null, nonce, weeklyKey(secret, obj.week));
+  var packed = new Uint8Array(12 + ct.length); packed.set(nonce); packed.set(ct, 12);
+  return b64(packed);
+}
+function weeklyDecrypt(secret, cipher, week) {
+  var packed = unb64(cipher);
+  var pt = sodium.crypto_aead_chacha20poly1305_ietf_decrypt(
+    null, packed.slice(12), null, packed.slice(0, 12), weeklyKey(secret, week));
+  return JSON.parse(sodium.to_string(pt));
+}
+async function weeklySend(obj) {
+  await ensureSodium();
+  var secret = loadLinkSecret(); if (!secret) return false;
+  var box = await weeklyBox(secret);
+  var id = obj.kind + "-" + obj.week + "-" +
+    b64(linkHash(secret, "id-" + localStorage.getItem("cq-link-device-id")).slice(0, 9))
+      .replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+  var cipher = weeklyEncrypt(secret, obj); secret = null;
+  await api("/api/mailbox/" + box, { method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ id: id, cipher: cipher }) });
+  var pending = weeklyLoad("cq-weekly-pending", {});
+  pending[id] = obj; weeklySave("cq-weekly-pending", pending);
+  return true;
+}
+async function weeklySync() {
+  if (!localStorage.getItem("cq-link-secret")) return;
+  await ensureSodium();
+  var secret = loadLinkSecret(); if (!secret) return;
+  var box = await weeklyBox(secret);
+  var data = await api("/api/mailbox/" + box);
+  var delivered = weeklyLoad("cq-weekly-delivered", {});
+  (data.acks || []).forEach(function (id) { delivered[id] = true; });
+  weeklySave("cq-weekly-delivered", delivered);
+  var pending = weeklyLoad("cq-weekly-pending", {});
+  Object.keys(pending).forEach(function (id) { if (delivered[id]) delete pending[id]; });
+  weeklySave("cq-weekly-pending", pending);
+  var mine = localStorage.getItem("cq-link-device-id");
+  for (var i = 0; i < (data.items || []).length; i++) {
+    var item = data.items[i], obj = null;
+    try { obj = weeklyDecrypt(secret, item.cipher, weekId()); } catch (e) { continue; }
+    if (!obj || obj.from === mine) continue;
+    if (obj.kind === "gratitude") {
+      var hist = weeklyLoad("cq-gratitude-history", []);
+      if (!hist.some(function (h) { return h.week === obj.week && h.from === obj.from; })) {
+        hist.unshift({ week: obj.week, from: obj.from, text: obj.text });
+        weeklySave("cq-gratitude-history", hist.slice(0, 104));
+      }
+    } else if (obj.kind === "coupon") {
+      weeklySave("cq-partner-coupon", { week: obj.week, coupon: obj.coupon });
+    } else if (obj.kind === "redeem") {
+      var red = weeklyLoad("cq-partner-redeemed", {});
+      red[obj.week] = obj.points; weeklySave("cq-partner-redeemed", red);
+    }
+    await api("/api/mailbox/" + box + "/ack", { method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id: item.id }) });
+  }
+  secret = null;
+  // Reenvío automático: solo lo pendiente sin aviso de entrega.
+  var pend = weeklyLoad("cq-weekly-pending", {});
+  for (var id in pend) { if (!delivered[id]) await weeklySend(pend[id]); }
+  renderWeekly();
+}
+function renderWeekly() {
+  var score = document.getElementById("couponScore"); if (!score) return;
+  var hist = weeklyLoad("cq-gratitude-history", []);
+  var line = document.getElementById("gratitudeLine");
+  var thisWeek = hist.filter(function (h) { return h.week === weekId(); })[0];
+  if (line && thisWeek) line.textContent = "«" + thisWeek.text + "»";
+  var histEl = document.getElementById("gratitudeHistory");
+  if (histEl) {
+    histEl.innerHTML = "";
+    hist.slice(0, 8).forEach(function (h) {
+      var row = document.createElement("div"); row.className = "hist-row";
+      row.textContent = h.week + " · " + h.text; histEl.appendChild(row);
+    });
+  }
+  var partner = weeklyLoad("cq-partner-coupon", null);
+  var theirs = document.getElementById("couponTheirs");
+  if (theirs) theirs.textContent = partner && partner.week === weekId()
+    ? "Para ti: " + partner.coupon.t + " (" + partner.coupon.p + " pts)"
+    : "El cupón de tu pareja llegará al abrir su app.";
+  var myRed = weeklyLoad("cq-my-redeemed", {}), theirRed = weeklyLoad("cq-partner-redeemed", {});
+  var myPts = Object.values(myRed).reduce(function (a, b) { return a + b; }, 0);
+  var theirPts = Object.values(theirRed).reduce(function (a, b) { return a + b; }, 0);
+  score.textContent = "Tú " + myPts + " · Tu pareja " + theirPts + " · Juntos " + (myPts + theirPts);
+  var btn = document.getElementById("couponRedeemBtn");
+  if (btn) btn.disabled = !!myRed[weekId()];
+}
+async function initWeekly() {
+  var panel = document.getElementById("weeklyPanel"); if (!panel) return;
+  if (window.EnPareja && EnPareja.scheduleWeeklyNotification) EnPareja.scheduleWeeklyNotification();
+  document.getElementById("heartBoxBtn").addEventListener("click", function () {
+    this.classList.toggle("open"); weeklySync().catch(function () {});
+  });
+  document.getElementById("couponCard").addEventListener("click", function () {
+    this.classList.toggle("flipped");
+  });
+  document.getElementById("gratitudeSendBtn").addEventListener("click", async function () {
+    var text = document.getElementById("gratitudeInput").value.trim();
+    var msg = document.getElementById("weeklyMsg");
+    if (!text) { msg.textContent = "Escribe tu gratitud de esta semana."; return; }
+    try {
+      var ok = await weeklySend({ kind: "gratitude", week: weekId(),
+        from: localStorage.getItem("cq-link-device-id"), text: text });
+      msg.textContent = ok ? "Gratitud enviada cifrada." : "Vincula los dispositivos primero.";
+      if (ok) document.getElementById("gratitudeInput").value = "";
+    } catch (e) { msg.textContent = "No se pudo enviar. Revisa tu conexión."; }
+  });
+  document.getElementById("couponRedeemBtn").addEventListener("click", async function () {
+    await ensureSodium();
+    var secret = loadLinkSecret(); if (!secret) return;
+    var coupon = myCoupon(secret); secret = null;
+    var red = weeklyLoad("cq-my-redeemed", {}); red[weekId()] = coupon.p;
+    weeklySave("cq-my-redeemed", red); renderWeekly();
+    weeklySend({ kind: "redeem", week: weekId(),
+      from: localStorage.getItem("cq-link-device-id"), points: coupon.p }).catch(function () {});
+  });
+  try {
+    await ensureSodium();
+    var secret = loadLinkSecret();
+    if (secret) {
+      var coupon = myCoupon(secret); secret = null;
+      document.getElementById("couponMine").textContent =
+        "Para tu pareja: " + coupon.t + " (" + coupon.p + " pts)";
+      weeklySend({ kind: "coupon", week: weekId(),
+        from: localStorage.getItem("cq-link-device-id"), coupon: coupon }).catch(function () {});
+    }
+  } catch (e) {}
+  renderWeekly();
+  weeklySync().catch(function () {});
+}
+initWeekly();
