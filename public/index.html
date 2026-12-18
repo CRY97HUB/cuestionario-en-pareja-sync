@@ -9,7 +9,7 @@
     <link rel="apple-touch-icon" href="icon-192.png" />
     <link rel="manifest" href="manifest.json" />
     <title>Cuestionario en pareja · Sala sincronizada</title>
-    <link rel="stylesheet" href="app.css?v=debug143g" />
+    <link rel="stylesheet" href="app.css?v=debug143h" />
   </head>
   <body>
     <!-- Tarjeta de medianoche: solo se muestra cuando hoy no hay tema. -->
@@ -74,7 +74,13 @@
           <textarea class="text-input" id="gratitudeInput" maxlength="500" rows="3"></textarea>
           <div class="btn-row"><button class="btn" id="gratitudeSendBtn">Enviar gratitud</button></div>
           <div class="btn-row"><button class="btn ghost" id="gratitudeHistoryBtn">Ver gratitudes</button></div>
-          <div id="gratitudeHistory" class="hidden"></div>
+          <div class="envelope-overlay hidden" id="gratitudeHistoryOverlay">
+            <div class="history-card">
+              <button class="history-close" id="gratitudeHistoryClose" aria-label="Cerrar">✕</button>
+              <h3>Sus gratitudes</h3>
+              <div id="gratitudeHistory"></div>
+            </div>
+          </div>
           <div class="envelope-overlay hidden" id="envelopeOverlay">
             <div class="envelope-card" id="envelopeCard">
               <div class="envelope-flap"></div>
@@ -289,6 +295,6 @@
          cargarse antes del script principal. -->
     <script src="libsodium.js"></script>
     <script src="libsodium-wrappers.js"></script>
-    <script src="app.js?v=debug143g"></script>
+    <script src="app.js?v=debug143h"></script>
   </body>
 </html>

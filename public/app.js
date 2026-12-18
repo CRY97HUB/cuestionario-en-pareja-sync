@@ -2011,7 +2011,11 @@ async function initWeekly() {
     document.getElementById("envelopeCard").classList.remove("open");
   });
   document.getElementById("gratitudeHistoryBtn").addEventListener("click", function () {
-    document.getElementById("gratitudeHistory").classList.toggle("hidden");
+    renderWeekly();
+    document.getElementById("gratitudeHistoryOverlay").classList.remove("hidden");
+  });
+  document.getElementById("gratitudeHistoryClose").addEventListener("click", function () {
+    document.getElementById("gratitudeHistoryOverlay").classList.add("hidden");
   });
   document.getElementById("couponCard").addEventListener("click", function () {
     this.classList.toggle("flipped");
