@@ -415,3 +415,7 @@ body[data-season="navidad"] .tab-bar {
 .cfg-chev{color:var(--muted,#9a93b8);font-size:1.3rem;line-height:1}
 .cfg-note{margin:6px 0 10px!important;font-size:.85rem}
 .cfg-link{background:none;border:0;color:var(--muted,#9a93b8);font:inherit;font-size:.9rem;text-decoration:underline;cursor:pointer;padding:6px 0}
+
+.cfg-menu-row{display:flex;justify-content:space-between;align-items:center;width:100%;padding:18px;margin:0 0 12px;border:0;border-radius:20px;background:rgba(255,255,255,.06);color:inherit;font:inherit;font-size:1.1rem;cursor:pointer;text-align:left}
+.cfg-back{background:none;border:0;color:#f0568f;font:inherit;cursor:pointer;padding:6px 0}
+.cfg-view-title{margin:4px 0 14px}

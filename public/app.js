@@ -2071,3 +2071,6 @@ async function initWeekly() {
   weeklySync().catch(function () {});
 }
 initWeekly();
+
+document.querySelectorAll("[data-cfg-open]").forEach(function(b){b.addEventListener("click",function(){document.getElementById("cfgMenu").classList.add("hidden");document.querySelectorAll(".cfg-view").forEach(function(v){v.classList.add("hidden");});document.getElementById("cfgView-"+b.dataset.cfgOpen).classList.remove("hidden");});});
+document.querySelectorAll("[data-cfg-back]").forEach(function(b){b.addEventListener("click",function(){document.querySelectorAll(".cfg-view").forEach(function(v){v.classList.add("hidden");});document.getElementById("cfgMenu").classList.remove("hidden");});});
