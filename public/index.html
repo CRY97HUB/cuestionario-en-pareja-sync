@@ -9,7 +9,7 @@
     <link rel="apple-touch-icon" href="icon-192.png" />
     <link rel="manifest" href="manifest.json" />
     <title>Cuestionario en pareja · Sala sincronizada</title>
-    <link rel="stylesheet" href="app.css?v=debug143m" />
+    <link rel="stylesheet" href="app.css?v=debug143n" />
   </head>
   <body>
     <!-- Tarjeta de medianoche: solo se muestra cuando hoy no hay tema. -->
@@ -187,9 +187,8 @@
 
       <!-- ============ Pestaña: Configuración ============ -->
       <div class="tab-panel hidden" id="tab-config" role="tabpanel" aria-label="Configuración">
-        <!-- Vínculo de dispositivos: en Configuración (1.4.2). -->
         <section class="panel" id="linkPanel">
-          <h2>Vincular dispositivos</h2>
+          <h2>Pareja</h2>
           <p class="sub" id="linkStatus">Vincula este teléfono con el de tu pareja una sola vez y la sala de cada día se abrirá sola, sin teclear códigos.</p>
           <div class="btn-row two" id="linkActionsRow">
             <button class="btn" id="linkCreateBtn">Crear código</button>
@@ -210,53 +209,37 @@
             </div>
           </div>
           <div class="btn-row hidden" id="unlinkRow">
-            <button class="btn ghost" id="unlinkBtn">Desvincular este teléfono</button>
+            <button class="cfg-link" id="unlinkBtn">Desvincular este teléfono</button>
           </div>
           <p class="msg" id="linkMsg"></p>
-        </section>
-        <section class="panel panel-flush">
-          <h2>Tu nombre</h2>
-          <p class="sub">Así te verá tu pareja en la sala.</p>
+          <label class="field-label" for="nameInput">Tu nombre</label>
           <input class="text-input" id="nameInput" type="text" maxlength="30" placeholder="Escribe tu nombre…" autocomplete="off" />
+          <p class="sub cfg-note">Así te verá tu pareja; queda guardado en este teléfono.</p>
         </section>
 
         <section class="panel">
-          <h2>Actualizaciones</h2>
-          <p class="sub">Comprueba si hay una versión nueva de la app.</p>
-          <div class="btn-row">
-            <button class="btn ghost" id="updateBtn">Buscar actualizaciones</button>
-          </div>
+          <h2>App</h2>
+          <button class="cfg-row" id="updateBtn"><span>Buscar actualizaciones</span><span class="cfg-chev">›</span></button>
           <p class="msg" id="updateMsg"></p>
-          <div class="btn-row hidden" id="installRow">
-            <button class="btn ghost" id="installBtn">Instalar la app en este teléfono</button>
+          <div class="hidden" id="installRow">
+            <button class="cfg-row" id="installBtn"><span>Instalar la app en este teléfono</span><span class="cfg-chev">›</span></button>
           </div>
-        </section>
-
-        <section class="panel">
-          <h2>Notificaciones</h2>
-          <p class="sub">Aviso cuando el nuevo cuestionario esté disponible para responder, a medianoche hora de Cuba.</p>
-          <label class="switch-row">
+          <label class="switch-row cfg-row">
             <span>Notificaciones diarias</span>
             <input type="checkbox" id="notifySwitch" role="switch" aria-label="Notificaciones diarias" />
             <span class="switch-track"><span class="switch-thumb"></span></span>
           </label>
+          <p class="sub cfg-note">Aviso a medianoche, hora de Cuba.</p>
           <p class="msg" id="notifyMsg"></p>
+          <button class="cfg-row" id="clearHistoryBtn"><span>Borrar historial</span><span class="cfg-chev">›</span></button>
+          <p class="sub cfg-note">Solo borra tu racha y resultados de este teléfono.</p>
         </section>
 
         <section class="panel">
-          <h2>Historial</h2>
-          <p class="sub">Tu racha y tus resultados viven solo en este teléfono. Borrarlos no toca los de tu pareja.</p>
-          <div class="btn-row">
-            <button class="btn ghost" id="clearHistoryBtn">Borrar historial</button>
-          </div>
-        </section>
-
-        <section class="panel">
-          <h2>Guía</h2>
-          <p class="sub">Cómo se juega entre dos teléfonos.</p>
-          <div class="btn-row">
-            <button class="btn ghost" id="guideConfigBtn">Ver Guía</button>
-          </div>
+          <h2>Ayuda</h2>
+          <button class="cfg-row" id="guideConfigBtn"><span>Ver Guía</span><span class="cfg-chev">›</span></button>
+          <button class="cfg-row" id="infoConfigBtn"><span>Información y novedades</span><span class="cfg-chev">›</span></button>
+          <p class="msg" id="infoMsg"></p>
           <div class="guide-overlay hidden" id="guideBox" role="dialog" aria-modal="true"><div class="guide-card">
         <div class="how">
           <h2>Cómo se juega entre dos teléfonos</h2>
@@ -272,15 +255,6 @@
           <div class="btn-row"><button class="btn" id="guideCloseBtn">Cerrar</button></div>
           </div></div>
         </section>
-
-        <section class="panel">
-          <h2>Información</h2>
-          <p class="sub">Novedades de esta versión y notas de seguridad.</p>
-          <div class="btn-row">
-            <button class="btn ghost" id="infoConfigBtn">Información y novedades</button>
-          </div>
-          <p class="msg" id="infoMsg"></p>
-        </section>
       </div>
 
       <footer>Un cuestionario nuevo cada día. La sala se cierra cuando los dos pulsan Terminar o a los 10 minutos de la comparativa; si se abandona, caduca a las 24 horas y nada queda guardado en ningún servidor después.</footer>
@@ -295,6 +269,6 @@
          cargarse antes del script principal. -->
     <script src="libsodium.js"></script>
     <script src="libsodium-wrappers.js"></script>
-    <script src="app.js?v=debug143m"></script>
+    <script src="app.js?v=debug143n"></script>
   </body>
 </html>

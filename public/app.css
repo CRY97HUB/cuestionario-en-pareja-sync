@@ -409,3 +409,9 @@ body[data-season="navidad"] .tab-bar {
 .envelope-sheet{background:#fff8e7;border-radius:14px;padding:22px 18px;margin:14px 4px;box-shadow:0 8px 22px rgba(0,0,0,.28);transform:translateY(46px);opacity:0;transition:transform .8s ease .25s,opacity .8s ease .25s}
 .envelope-card.open .envelope-sheet{transform:translateY(0);opacity:1}
 .envelope-text{font-family:"Segoe Script","Brush Script MT","Comic Sans MS",cursive;font-style:italic;color:#4a3b2a;font-size:1.35rem}
+
+/* Configuración limpia: filas tocables con chevron */
+.cfg-row{display:flex;align-items:center;justify-content:space-between;gap:14px;width:100%;padding:14px 4px;background:none;border:0;border-bottom:1px solid rgba(255,255,255,.08);color:inherit;font:inherit;font-weight:700;text-align:left;cursor:pointer}
+.cfg-chev{color:var(--muted,#9a93b8);font-size:1.3rem;line-height:1}
+.cfg-note{margin:6px 0 10px!important;font-size:.85rem}
+.cfg-link{background:none;border:0;color:var(--muted,#9a93b8);font:inherit;font-size:.9rem;text-decoration:underline;cursor:pointer;padding:6px 0}
