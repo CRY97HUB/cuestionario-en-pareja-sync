@@ -1,3 +1,6 @@
+function keepAlivePing(){fetch("/api/health").catch(function(){});}
+setInterval(keepAlivePing,10*60*1000);
+document.addEventListener("visibilitychange",function(){if(!document.hidden)keepAlivePing();});
 "use strict";
 var serverOffsetMs = 0;
 function serverNowMs() { return Date.now() + serverOffsetMs; }
@@ -120,6 +123,16 @@ document.addEventListener("visibilitychange", function () {
   if (!document.hidden && noThemeToday) retryToday();
 });
 setInterval(function () { if (noThemeToday) retryToday(); }, 30000);
+/* Ping cada 10 minutos para que Render no duerma el servicio
+ * mientras la app esté abierta (en segundo plano Android puede
+ * pausar temporizadores; al volver a primer plano se hace uno). */
+function pingServer() {
+  fetch("/api/health", { cache: "no-store" }).catch(function () {});
+}
+setInterval(pingServer, 10 * 60 * 1000);
+document.addEventListener("visibilitychange", function () {
+  if (!document.hidden) pingServer();
+});
 /* Medianoche de Cuba (UTC-4 fijo): ms hasta el próximo tema. */
 function msToNextCubaMidnight() {
   var cubaNow = new Date(serverNowMs() - 4 * 60 * 60 * 1000);
