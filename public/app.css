@@ -391,7 +391,7 @@ body[data-season="navidad"] .tab-bar {
 .coupon-card.flipped .coupon-inner{transform:rotateY(180deg)}
 .coupon-face{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;padding:18px;border-radius:24px;background:#f0568f;color:#fff;border:2px solid #f0568f;backface-visibility:hidden;font-weight:700}
 .coupon-back{transform:rotateY(180deg);background:#b8a7e8;border-color:#b8a7e8;color:#241d3d}
-#gratitudeInput{background:repeating-linear-gradient(#fff8e7,#fff8e7 27px,#f3d9a4 28px);color:#4a3b2a;border:1px solid #e8cf9f;border-radius:14px;padding:10px 14px;line-height:28px;font-family:inherit;box-shadow:0 4px 14px rgba(0,0,0,.25);resize:vertical}
+#gratitudeInput{background:repeating-linear-gradient(#fff8e7,#fff8e7 27px,#f3d9a4 28px);color:#4a3b2a;border:1px solid #e8cf9f;border-radius:14px;padding:6px 14px;line-height:28px;background-origin:content-box;background-position:0 27px;font-family:inherit;box-shadow:0 4px 14px rgba(0,0,0,.25);resize:vertical}
 #gratitudeInput:focus{outline:2px solid #f0568f}
 
 .envelope-overlay{position:fixed;inset:0;background:rgba(10,6,24,.72);display:flex;align-items:center;justify-content:center;z-index:60;padding:20px}
