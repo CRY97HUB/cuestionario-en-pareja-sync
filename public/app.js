@@ -2002,11 +2002,14 @@ async function initWeekly() {
     var cur = hist.filter(function (h) { return h.week === weekId(); })[0] || hist[0];
     document.getElementById("envelopeText").textContent = cur ? cur.text
       : "Tu pareja aún no ha enviado la gratitud de esta semana.";
-    var ov = document.getElementById("envelopeOverlay");
-    ov.classList.remove("hidden");
-    setTimeout(function () { document.getElementById("envelopeCard").classList.add("open"); }, 60);
+    document.getElementById("envelopeCard").classList.remove("open");
+    document.getElementById("envelopeOverlay").classList.remove("hidden");
   });
-  document.getElementById("envelopeCloseBtn").addEventListener("click", function () {
+  document.getElementById("envelopeCard").addEventListener("click", function () {
+    this.classList.add("open");
+  });
+  document.getElementById("envelopeCloseBtn").addEventListener("click", function (ev) {
+    ev.stopPropagation();
     document.getElementById("envelopeOverlay").classList.add("hidden");
     document.getElementById("envelopeCard").classList.remove("open");
   });
