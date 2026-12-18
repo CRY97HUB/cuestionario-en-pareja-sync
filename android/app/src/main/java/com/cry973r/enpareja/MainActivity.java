@@ -182,8 +182,8 @@ public class MainActivity extends Activity {
             @Override public void run() {
                 AppStyle.showDialog(self,
                         "En pareja Debug " + Updater.installedVersionName(self),
-                        "Novedades de esta debug:\n"
-                        + "1.4.0-debug.6: pantalla de carga cubre el despertar de Render; sin redireccion al navegador.\n\n"
+                        "Novedades de esta version:\n"
+                        + "1.4.3-debug.1: aviso local semanal de gratitud y cupon.\n\n"
                         + "Seguridad:\n"
                         + "· Respuestas y nombres cifrados de extremo a extremo "
                         + "con ChaCha20-Poly1305: el servidor no puede leerlos.\n"
@@ -277,6 +277,19 @@ public class MainActivity extends Activity {
                     DailyNotification.schedule(MainActivity.this);
                 }
             });
+        }
+
+        @JavascriptInterface
+        public void scheduleWeeklyNotification() {
+            DailyNotification.scheduleWeekly(MainActivity.this);
+        }
+
+        @JavascriptInterface
+        public void scheduleSpecialNotification(String title, String body, String whenMillis) {
+            try {
+                DailyNotification.scheduleSpecial(MainActivity.this, title, body,
+                        Long.parseLong(whenMillis));
+            } catch (Exception ignored) {}
         }
 
         /** Imagen nativa sin conexión: la página pasa los datos y
