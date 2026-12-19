@@ -9,8 +9,8 @@
     <link rel="apple-touch-icon" href="icon-192.png" />
     <link rel="manifest" href="manifest.json" />
     <title>Cuestionario en pareja · Sala sincronizada</title>
-    <script src="appearance-init.js?v=debug143u"></script>
-    <link rel="stylesheet" href="app.css?v=debug143u" />
+    <script src="appearance-init.js?v=debug143v"></script>
+    <link rel="stylesheet" href="app.css?v=debug143v" />
   </head>
   <body>
     <!-- Tarjeta de medianoche: solo se muestra cuando hoy no hay tema. -->
@@ -31,10 +31,10 @@
     </nav>
 
       <!-- ============ Pestaña: Inicio ============ -->
-      <div class="tab-panel" id="tab-inicio" role="tabpanel" aria-label="Inicio">
+      <div class="tab-panel feed" id="tab-inicio" role="tabpanel" aria-label="Inicio">
 
-
-        <section class="panel hidden" id="recoverStreakPanel">
+        <section class="panel feed-card hidden" id="recoverStreakPanel">
+          <p class="feed-kicker">Tu racha</p>
           <h2>Recuperar el día en tu racha</h2>
           <p class="sub">Terminaste el cuestionario de hoy, pero el resultado no quedó guardado en este teléfono. Escribe la puntuación que sacaron y se añade a tu historial.</p>
           <label class="field-label" for="recoverScoreInput">Puntuación de hoy (0 a 10)</label>
@@ -45,36 +45,47 @@
           <p class="msg" id="recoverStreakMsg"></p>
         </section>
 
-        <!-- Racha e historial: solo en este teléfono, sin cuentas. -->
-        <section class="panel" id="togetherPanel">
-          <h2>Tiempo juntos</h2>
-          <p class="streak-big" id="togetherLine">Guarden su fecha y vean cuánto llevan juntos.</p>
-          <p class="sub" id="togetherNote"></p>
-          <div id="specialDatesList"></div>
-          <div class="btn-row two">
-            <button class="btn ghost" id="togetherSetBtn">Nuestra fecha</button>
-            <button class="btn ghost" id="specialAddBtn">Agregar fecha destacada</button>
-          </div>
-          <div class="hidden" id="specialForm">
-            <label class="field-label" for="specialNameInput">Nombre</label>
-            <input class="text-input" id="specialNameInput" type="text" maxlength="40" placeholder="Ej.: Primer beso" />
-            <label class="field-label" for="specialDateInput">Fecha</label>
-            <input class="text-input" id="specialDateInput" type="date" />
-            <div class="btn-row">
-              <button class="btn" id="specialSaveBtn">Guardar</button>
+        <!-- Tiempo juntos y fechas: solo en este teléfono, sin cuentas. -->
+        <section class="panel feed-card feed-hero" id="togetherPanel">
+          <p class="feed-kicker">Tiempo juntos</p>
+          <h2 class="feed-hero-title">Su historia</h2>
+          <p class="streak-big feed-hero-big" id="togetherLine">Guarden su fecha y vean cuánto llevan juntos.</p>
+          <p class="sub feed-hero-sub" id="togetherNote"></p>
+          <div class="feed-subcard">
+            <h3>Fechas destacadas</h3>
+            <div class="feed-rail" id="specialDatesList"></div>
+            <div class="btn-row two">
+              <button class="btn ghost" id="togetherSetBtn">Nuestra fecha</button>
+              <button class="btn ghost" id="specialAddBtn">Agregar fecha destacada</button>
             </div>
+            <div class="hidden" id="specialForm">
+              <label class="field-label" for="specialNameInput">Nombre</label>
+              <input class="text-input" id="specialNameInput" type="text" maxlength="40" placeholder="Ej.: Primer beso" />
+              <label class="field-label" for="specialDateInput">Fecha</label>
+              <input class="text-input" id="specialDateInput" type="date" />
+              <div class="btn-row">
+                <button class="btn" id="specialSaveBtn">Guardar</button>
+              </div>
+            </div>
+            <p class="msg" id="specialMsg"></p>
           </div>
-          <p class="msg" id="specialMsg"></p>
         </section>
 
-        
-        <section class="panel" id="weeklyPanel">
+        <section class="panel feed-card" id="weeklyPanel">
+          <p class="feed-kicker">Esta semana</p>
           <h2>Gratitud y cupones</h2>
-          <button class="heart-box" id="heartBoxBtn" aria-label="Abrir caja de gratitud"><img src="icon-192.png" alt="" /><span class="bow">🎀</span></button>
-                    <label class="field-label" for="gratitudeInput">Escríbele a tu pareja qué le agradeces</label>
-          <textarea class="text-input" id="gratitudeInput" maxlength="500" rows="3"></textarea>
-          <div class="btn-row"><button class="btn" id="gratitudeSendBtn">Enviar gratitud</button></div>
-          <div class="btn-row"><button class="btn ghost" id="gratitudeHistoryBtn">Ver gratitudes</button></div>
+          <div class="feed-grid">
+            <div class="feed-mini">
+              <label class="field-label" for="gratitudeInput">Escríbele a tu pareja qué le agradeces</label>
+              <textarea class="text-input" id="gratitudeInput" maxlength="500" rows="3"></textarea>
+              <div class="btn-row"><button class="btn" id="gratitudeSendBtn">Enviar gratitud</button></div>
+            </div>
+            <div class="feed-mini feed-mini-center">
+              <button class="heart-box" id="heartBoxBtn" aria-label="Abrir caja de gratitud"><img src="icon-192.png" alt="" /><span class="bow">🎀</span></button>
+              <p class="sub feed-mini-note">Toca el sobre para abrirla</p>
+              <div class="btn-row"><button class="btn ghost" id="gratitudeHistoryBtn">Ver gratitudes</button></div>
+            </div>
+          </div>
           <div class="envelope-overlay hidden" id="gratitudeHistoryOverlay">
             <div class="history-card">
               <button class="history-close" id="gratitudeHistoryClose" aria-label="Cerrar">✕</button>
@@ -96,15 +107,17 @@
               <div class="coupon-face coupon-back" id="couponTheirs">El cupón de tu pareja</div>
             </div>
           </div>
-          <p class="sub">Toca la tarjeta para voltearla.</p>
+          <p class="sub feed-center">Toca la tarjeta para voltearla.</p>
           <div class="btn-row"><button class="btn ghost" id="couponRedeemBtn">Canjear mi cupón</button></div>
-          <p class="streak-big" id="couponScore"></p>
+          <p class="streak-big feed-score" id="couponScore"></p>
           <p class="msg" id="weeklyMsg"></p>
         </section>
-        <section class="panel hidden" id="streakPanel">
+
+        <section class="panel feed-card hidden" id="streakPanel">
+          <p class="feed-kicker">Recuerdos</p>
           <h2>Su racha</h2>
           <p class="streak-big" id="streakLine"></p>
-          <div id="historyList"></div>
+          <div class="feed-rail" id="historyList"></div>
         </section>
       </div>
 
@@ -327,6 +340,6 @@
          cargarse antes del script principal. -->
     <script src="libsodium.js"></script>
     <script src="libsodium-wrappers.js"></script>
-    <script src="app.js?v=debug143u"></script>
+    <script src="app.js?v=debug143v"></script>
   </body>
 </html>
