@@ -517,3 +517,27 @@ body[data-season="navidad"] .tab-bar {
 
 .cfg-menu-label{display:flex;align-items:center;gap:14px}
 .cfg-icon{width:34px;height:28px;flex:0 0 auto}
+
+/* Botones por apariencia (debug143s): cada modo tiñe primario,
+   fantasma, pestaña activa y opción marcada; la temporada manda
+   encima con sus acentos, sin perder contraste del texto. */
+:root{--btn-a:#6f5cc0;--btn-b:#f0568f;--btn-ink:#fff;--btn-ghost:var(--card-2);--btn-line:var(--line);--btn-wa:#1faa55}
+body[data-theme="claro"]{--btn-a:#6f5cc0;--btn-b:#d63a72;--btn-ink:#fff;--btn-ghost:#ffffff;--btn-line:#d9c8f0;--btn-wa:#178a46}
+body[data-theme="oscuro"]{--btn-a:#4c3f8f;--btn-b:#c94a7c;--btn-ink:#fff;--btn-ghost:#1a1a1d;--btn-line:#34343f;--btn-wa:#177a3f}
+body[data-season="navidad"]{--btn-a:#2f7d4f;--btn-b:#d63a3f}
+body[data-season="fin"]{--btn-a:#96700a;--btn-b:#c98a12;--btn-ink:#fff8e7}
+body[data-season="nuevo"]{--btn-a:#3d6bd8;--btn-b:#d9a441;--btn-ink:#101a33}
+body[data-theme="claro"][data-season="navidad"]{--btn-a:#256b42;--btn-b:#c22f34;--btn-ghost:#ffffff;--btn-line:#bcd8c2}
+body[data-theme="claro"][data-season="fin"]{--btn-a:#8a6508;--btn-b:#b57f0e;--btn-ink:#fff;--btn-ghost:#fffdf6;--btn-line:#e0cd96}
+body[data-theme="claro"][data-season="nuevo"]{--btn-a:#2f56b5;--btn-b:#c9922e;--btn-ink:#fff;--btn-ghost:#ffffff;--btn-line:#b9cdf0}
+body[data-theme="oscuro"][data-season="navidad"]{--btn-a:#33573f;--btn-b:#a63f43;--btn-ghost:#121214;--btn-line:#2c3830}
+body[data-theme="oscuro"][data-season="fin"]{--btn-a:#70561d;--btn-b:#9a742c;--btn-ink:#fff8e7;--btn-ghost:#121214;--btn-line:#38301f}
+body[data-theme="oscuro"][data-season="nuevo"]{--btn-a:#2f4a82;--btn-b:#a8874f;--btn-ink:#0d1424;--btn-ghost:#121214;--btn-line:#2a3444}
+.btn{background:linear-gradient(120deg,var(--btn-a),var(--btn-b));color:var(--btn-ink)}
+.btn.ghost{background:var(--btn-ghost);border-color:var(--btn-line);color:var(--ink)}
+.btn.wa{background:var(--btn-wa);color:#fff}
+.tab-btn.active{color:var(--pink)}
+.opt[aria-pressed="true"],.opt.depends[aria-pressed="true"]{background:var(--pink-deep);border-color:var(--violet)}
+.cfg-back{color:var(--pink)}
+.history-close{background:var(--pink);color:#fff}
+body[data-theme="claro"] .cfg-row{border-bottom-color:rgba(42,33,64,.1)}
