@@ -2,6 +2,41 @@ function keepAlivePing(){fetch("/api/health").catch(function(){});}
 setInterval(keepAlivePing,10*60*1000);
 document.addEventListener("visibilitychange",function(){if(!document.hidden)keepAlivePing();});
 "use strict";
+/* Apariencia elegida: clasico (original), claro, oscuro o
+   sistema (sigue al teléfono). Persistente local; la temporada
+   se aplica como capa encima vía data-season. */
+function applyAppearance(choice) {
+  if (["clasico","claro","oscuro","sistema"].indexOf(choice) < 0) choice = "clasico";
+  var resolved = choice;
+  if (choice === "sistema") {
+    resolved = (window.matchMedia && window.matchMedia("(prefers-color-scheme: light)").matches) ? "claro" : "oscuro";
+  }
+  document.body.setAttribute("data-theme", resolved);
+  document.body.setAttribute("data-theme-choice", choice);
+  document.querySelectorAll('input[name="appearance"]').forEach(function (r) {
+    r.checked = (r.value === choice);
+  });
+  try { localStorage.setItem("cq-appearance", choice); } catch (e) {}
+}
+(function () {
+  var saved = "clasico";
+  try { saved = localStorage.getItem("cq-appearance") || "clasico"; } catch (e) {}
+  applyAppearance(saved);
+  document.querySelectorAll('input[name="appearance"]').forEach(function (r) {
+    r.addEventListener("change", function () { applyAppearance(r.value); });
+  });
+  if (window.matchMedia) {
+    var mq = window.matchMedia("(prefers-color-scheme: light)");
+    var onSys = function () {
+      var cur = "clasico";
+      try { cur = localStorage.getItem("cq-appearance") || "clasico"; } catch (e) {}
+      if (cur === "sistema") applyAppearance("sistema");
+    };
+    if (mq.addEventListener) mq.addEventListener("change", onSys);
+    else if (mq.addListener) mq.addListener(onSys);
+  }
+})();
+
 var serverOffsetMs = 0;
 function serverNowMs() { return Date.now() + serverOffsetMs; }
 

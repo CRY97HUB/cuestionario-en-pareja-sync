@@ -272,6 +272,28 @@ footer { margin-top: 40px; text-align: center; color: var(--faint); font-size: .
 .panel-flush { margin-top: 0; }
 .panel-results { margin-top: 26px; }
 
+/* ---------- Apariencia elegida (debug 1.4.3) ----------
+   Clásico = paleta original; Claro/Oscuro cambian variables;
+   Sistema resuelve a Claro u Oscuro según el teléfono.
+   La temporada va después y actúa como capa encima. */
+body[data-theme="claro"]{
+  --bg:#f6f2fb;--bg-soft:#efe8f8;--card:#ffffff;--card-2:#f1eaf9;
+  --line:#e0d4f2;--ink:#2a2140;--muted:#6b5f8a;--faint:#978bb5;
+  --pink:#e0447c;--pink-deep:#fde3ee;--lav:#7a63c9;
+  --violet:#6f5cc0;--violet-deep:#5847a3;
+}
+body[data-theme="oscuro"]{
+  --bg:#09090e;--bg-soft:#101016;--card:#16161e;--card-2:#1e1e28;
+  --line:#2c2c3a;--ink:#f2f2f5;--muted:#a9a9b8;--faint:#7d7d8f;
+  --pink:#f0568f;--pink-deep:#331826;--lav:#c9b8ff;
+  --violet:#5a4aa8;--violet-deep:#483a8a;
+}
+.theme-row{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:14px 4px;border-bottom:1px solid var(--line);font-weight:700;cursor:pointer}
+.theme-row input{width:22px;height:22px;accent-color:var(--pink)}
+body[data-theme="claro"] .cfg-menu-row{background:rgba(42,33,64,.05)}
+body[data-theme="claro"] .guide-card,body[data-theme="claro"] .history-card{background:#ffffff;color:var(--ink)}
+body[data-theme="claro"] .tab-bar{box-shadow:0 10px 30px rgba(42,33,64,.15)}
+
 /* ---------- Apariencia temporal de temporada (1.3.1) ----------
    Navidad 14–25 dic 2026 · Fin de año 26–31 dic 2026 ·
    Año Nuevo 31 dic 23:59:50 – 2 ene 2027 (hora de Cuba).
@@ -290,6 +312,22 @@ body[data-season="nuevo"] {
   --bg: #0a1226; --bg-soft: #0f1a36; --card: #142242; --card-2: #1a2c54;
   --line: #2a4176; --lav: #a9c6ff;
   --violet: #3d6bd8; --violet-deep: #2f56b5; --muted: #bccdf2; --faint: #8ea6d8;
+}
+/* Temporada sobre modo claro: misma capa, en claro. */
+body[data-theme="claro"][data-season="navidad"]{
+  --bg:#eef6f0;--bg-soft:#e2efe5;--card:#ffffff;--card-2:#e8f3ea;
+  --line:#c4ddca;--ink:#1d3325;--muted:#4d6b57;--faint:#7d9a87;
+  --pink:#d63a3f;--pink-deep:#fbe3e4;--lav:#2f7d4f;--violet:#2f7d4f;--violet-deep:#256b42;
+}
+body[data-theme="claro"][data-season="fin"]{
+  --bg:#faf4e3;--bg-soft:#f4ead0;--card:#fffdf6;--card-2:#f7eed6;
+  --line:#e6d5a8;--ink:#3d2f10;--muted:#7a6535;--faint:#a68f5a;
+  --pink:#c98a12;--pink-deep:#f7ead0;--lav:#96700a;--violet:#b8860b;--violet-deep:#96700a;
+}
+body[data-theme="claro"][data-season="nuevo"]{
+  --bg:#edf2fc;--bg-soft:#e0e9f8;--card:#ffffff;--card-2:#e6eefb;
+  --line:#c2d4f2;--ink:#16294d;--muted:#4d6390;--faint:#7d94bd;
+  --pink:#d9a441;--pink-deep:#f7ecd4;--lav:#3d6bd8;--violet:#3d6bd8;--violet-deep:#2f56b5;
 }
 .season-banner {
   text-align: center; font-family: "Baloo 2", sans-serif; font-weight: 800;
