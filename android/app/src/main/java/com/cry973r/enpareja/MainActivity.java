@@ -68,13 +68,24 @@ public class MainActivity extends Activity {
             @Override
             public void onProgressChanged(WebView view, int newProgress) {
                 if (loadingBar != null) loadingBar.setProgress(newProgress);
-                if (newProgress >= 100) hideLoading();
+                // No ocultar al 100%: la página negra de despertar
+                // de Render también llega al 100%. Se oculta solo
+                // cuando la página real de la app ya está en pantalla.
             }
         });
         webView.setWebViewClient(new WebViewClient() {
             @Override
             public void onPageFinished(WebView view, String url) {
-                hideLoading();
+                // La pantalla de carga cubre todo el despertar de
+                // Render: solo se retira si la página cargada es la
+                // app (tiene la barra de pestañas), no la negra.
+                view.evaluateJavascript(
+                    "(function(){return !!document.querySelector('.tab-bar');})()",
+                    new android.webkit.ValueCallback<String>() {
+                        @Override public void onReceiveValue(String v) {
+                            if ("true".equals(v)) hideLoading();
+                        }
+                    });
             }
 
             @Override
@@ -89,8 +100,8 @@ public class MainActivity extends Activity {
             }
         });
 
-        // Barra inferior con la versión y el botón de buscar
-        // actualizaciones a mano, sin esperar a la automática.
+        // Sin barra inferior: buscar actualizaciones vive en
+        // Configuración, vía puente EnPareja.checkUpdates().
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
         root.setBackgroundColor(Color.parseColor("#120e1f"));
@@ -103,21 +114,6 @@ public class MainActivity extends Activity {
         frame.addView(webView);
         frame.addView(buildLoadingView());
         root.addView(frame);
-        Button updateBtn = new Button(this);
-        updateBtn.setText("En pareja " + Updater.installedVersionName(this)
-                + " · Buscar actualizaciones");
-        updateBtn.setTextColor(Color.parseColor("#cdbffa"));
-        updateBtn.setBackgroundColor(Color.parseColor("#1d1733"));
-        updateBtn.setAllCaps(false);
-        final Activity self = this;
-        updateBtn.setOnClickListener(new View.OnClickListener() {
-            @Override public void onClick(View v) {
-                Updater.checkManually(self);
-            }
-        });
-        root.addView(updateBtn, new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT));
         setContentView(root);
 
         if (savedInstanceState != null) {
@@ -186,19 +182,12 @@ public class MainActivity extends Activity {
             @Override public void run() {
                 AppStyle.showDialog(self,
                         "En pareja " + Updater.installedVersionName(self),
-                        "Novedades:\n"
-                        + "1.3.5 · Pantalla de carga original, sin tono de temporada.\n"
-                        + "1.3.4 · Botón de información «i» pequeño y estático, único.\n"
-                        + "1.3.3 · Botón «i» en minúscula con borde rosa.\n"
-                        + "1.3.2 · Botón de información estático.\n"
-                        + "1.3.1 · Imagen de resultados creada por la app, sin conexión; "
-                        + "apariencia de temporada; actualizaciones diferenciales desde "
-                        + "cualquier versión anterior con novedades y tamaño; "
-                        + "diálogos acordes al estilo de la app.\n\n"
+                        "Novedades de esta version:\n"
+                        + "1.4.3: Dinamicas con caja de gratitud y cupones semanales cifrados, Inicio en tarjetas con racha viva, Configuracion por menus y apariencias elegibles.\n\n"
                         + "Seguridad:\n"
                         + "· Respuestas y nombres cifrados de extremo a extremo "
                         + "con ChaCha20-Poly1305: el servidor no puede leerlos.\n"
-                        + "· Código de sala de 8 caracteres alfanuméricos.\n"
+                        + "· Sala automática derivada del secreto vinculado.\n"
                         + "· Sin cuentas: nada de registro ni contraseñas.",
                         "Cerrar", null, null, null);
             }
@@ -255,6 +244,53 @@ public class MainActivity extends Activity {
     public class ImageBridge {
         @JavascriptInterface
         public void showInfo() { showInfoDialog(); }
+
+        /** Buscar actualizaciones desde Configuración. */
+        @JavascriptInterface
+        public void checkUpdates() {
+            runOnUiThread(new Runnable() {
+                @Override public void run() {
+                    Updater.checkManually(MainActivity.this);
+                }
+            });
+        }
+
+        /** Notificación local a medianoche de Cuba cuando el
+         *  nuevo cuestionario esté disponible. Pide el permiso
+         *  de notificaciones (Android 13+) y programa la alarma. */
+        @JavascriptInterface
+        public void cancelDailyNotification() {
+            DailyNotification.cancel(MainActivity.this);
+        }
+
+        @JavascriptInterface
+        public void scheduleDailyNotification() {
+            runOnUiThread(new Runnable() {
+                @Override public void run() {
+                    if (android.os.Build.VERSION.SDK_INT >= 33
+                            && checkSelfPermission(
+                                android.Manifest.permission.POST_NOTIFICATIONS)
+                                != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+                        requestPermissions(new String[]{
+                            android.Manifest.permission.POST_NOTIFICATIONS}, 1401);
+                    }
+                    DailyNotification.schedule(MainActivity.this);
+                }
+            });
+        }
+
+        @JavascriptInterface
+        public void scheduleWeeklyNotification() {
+            DailyNotification.scheduleWeekly(MainActivity.this);
+        }
+
+        @JavascriptInterface
+        public void scheduleSpecialNotification(String title, String body, String whenMillis) {
+            try {
+                DailyNotification.scheduleSpecial(MainActivity.this, title, body,
+                        Long.parseLong(whenMillis));
+            } catch (Exception ignored) {}
+        }
 
         /** Imagen nativa sin conexión: la página pasa los datos y
          *  la app dibuja el PNG (mismo resultado visual). */
@@ -355,14 +391,18 @@ public class MainActivity extends Activity {
         }
     }
 
-    /** El servicio se queda dentro; WhatsApp y demás enlaces salen a su app. */
+    /** El servicio se queda dentro. Solo WhatsApp sale a su app;
+     *  ningún otro enlace redirige al navegador. */
     private boolean handleUrl(Uri uri) {
         String host = uri.getHost();
         if (SERVICE_HOST.equals(host)) return false;
-        try {
-            startActivity(new Intent(Intent.ACTION_VIEW, uri));
-        } catch (Exception ignored) {
-            // Sin app para ese enlace: no hacer nada.
+        if ("wa.me".equals(host) || "api.whatsapp.com".equals(host)
+                || "whatsapp".equals(uri.getScheme())) {
+            try {
+                startActivity(new Intent(Intent.ACTION_VIEW, uri));
+            } catch (Exception ignored) {
+                // Sin WhatsApp: no hacer nada, nunca al navegador.
+            }
         }
         return true;
     }
