@@ -529,3 +529,27 @@ html[data-theme="claro"] #tab-inicio.feed section.panel.feed-card{box-shadow:0 1
 .feed-center{text-align:center;margin:0 0 4px!important}
 .feed-score{text-align:center;background:var(--card-2);border:1px solid var(--line);border-radius:16px;padding:10px 12px;margin:12px 0 0;font-size:1.15rem}
 @media (max-width:380px){.feed-grid{grid-template-columns:1fr 1fr;gap:8px}.feed-mini{padding:10px}.feed-rail .hist-row{flex-basis:132px}}
+
+/* Página acotada a la pantalla (debug143w): sin desborde de
+   ancho ni alto innecesario en ningún tamaño. */
+html,body{max-width:100%;overflow-x:hidden}
+html{height:100%}
+body{min-height:100dvh;width:100%}
+img,svg,canvas,video{max-width:100%}
+.wrap{width:100%;max-width:min(680px,100%);padding:20px 14px calc(28px + env(safe-area-inset-bottom))}
+.tab-bar{max-width:100%}
+.tab-btn{min-width:0;overflow-wrap:anywhere}
+#tab-inicio.feed,section.panel,.how,.qcard,.rcard{min-width:0;max-width:100%}
+.feed-grid{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+.feed-mini,.feed-subcard{min-width:0}
+.feed-rail{max-width:100%;overscroll-behavior-x:contain;scrollbar-width:none}
+.feed-rail::-webkit-scrollbar{display:none}
+.feed-rail .hist-row{flex-basis:min(148px,72vw)}
+.coupon-card{width:min(340px,100%)}
+.envelope-card,.history-card,.guide-card,.midnight-card{max-width:min(100%,420px);max-height:calc(100dvh - 40px);overflow:auto}
+.guide-card{max-height:calc(100dvh - 36px)}
+.history-card{max-height:calc(100dvh - 40px)}
+.heart-box .bow{right:-4px}
+h1,h2,h3,p,.btn,.opt,.hist-row,.ans-row{overflow-wrap:anywhere}
+input.text-input,#gratitudeInput{max-width:100%;min-width:0}
+@media (max-width:380px){.wrap{padding-left:10px;padding-right:10px}.feed-rail .hist-row{flex-basis:min(132px,72vw)}}
