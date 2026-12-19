@@ -2198,15 +2198,19 @@ function renderWeekly() {
   if (cStatus) cStatus.textContent =
     "El tuyo: " + (myRed[weekId()] ? "canjeado" : "pendiente de canjear") +
     " · El de tu pareja: " + (theirRed[weekId()] ? "canjeado" : "pendiente");
+  var gMenuStatus = document.getElementById("dynGratitudeMenuStatus");
+  if (gMenuStatus && gStatus) gMenuStatus.textContent = gStatus.textContent;
+  var cMenuStatus = document.getElementById("dynCouponMenuStatus");
+  if (cMenuStatus && cStatus) cMenuStatus.textContent = cStatus.textContent;
   ["gratitudeExpiry", "couponExpiry"].forEach(function (id) {
     var el = document.getElementById(id);
     if (el) el.textContent = weeklyExpiryText() + " a medianoche, hora de Cuba.";
   });
-  // Orden por urgencia dentro de Esta semana: primero la tarjeta
+  // Orden por urgencia dentro de Esta semana: primero la fila de menú
   // con algo pendiente de hacer en este teléfono. No se reordena
   // mientras se escribe la gratitud, para no mover el texto.
-  var gPanel = document.getElementById("weeklyPanel");
-  var cPanel = document.getElementById("couponPanel");
+  var gPanel = document.getElementById("dynMenuGratitud");
+  var cPanel = document.getElementById("dynMenuCupones");
   var gInput = document.getElementById("gratitudeInput");
   if (gPanel && cPanel && gPanel.parentNode === cPanel.parentNode &&
       document.activeElement !== gInput && !(gInput && gInput.value.trim())) {
@@ -2298,4 +2302,6 @@ async function initWeekly() {
 initWeekly();
 
 document.querySelectorAll("[data-cfg-open]").forEach(function(b){b.addEventListener("click",function(){document.getElementById("cfgMenu").classList.add("hidden");document.querySelectorAll(".cfg-view").forEach(function(v){v.classList.add("hidden");});document.getElementById("cfgView-"+b.dataset.cfgOpen).classList.remove("hidden");});});
+document.querySelectorAll("[data-dyn-open]").forEach(function(b){b.addEventListener("click",function(){document.getElementById("dynMenu").classList.add("hidden");document.querySelectorAll(".dyn-view").forEach(function(v){v.classList.add("hidden");});document.getElementById("dynView-"+b.dataset.dynOpen).classList.remove("hidden");});});
+document.querySelectorAll("[data-dyn-back]").forEach(function(b){b.addEventListener("click",function(){document.querySelectorAll(".dyn-view").forEach(function(v){v.classList.add("hidden");});document.getElementById("dynMenu").classList.remove("hidden");renderWeekly();});});
 document.querySelectorAll("[data-cfg-back]").forEach(function(b){b.addEventListener("click",function(){document.querySelectorAll(".cfg-view").forEach(function(v){v.classList.add("hidden");});document.getElementById("cfgMenu").classList.remove("hidden");});});

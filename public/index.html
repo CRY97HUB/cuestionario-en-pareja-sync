@@ -9,8 +9,8 @@
     <link rel="apple-touch-icon" href="icon-192.png" />
     <link rel="manifest" href="manifest.json" />
     <title>Cuestionario en pareja · Sala sincronizada</title>
-    <script src="appearance-init.js?v=debug143z"></script>
-    <link rel="stylesheet" href="app.css?v=debug143z" />
+    <script src="appearance-init.js?v=debug143z2"></script>
+    <link rel="stylesheet" href="app.css?v=debug143z2" />
   </head>
   <body>
     <!-- Tarjeta de medianoche: solo se muestra cuando hoy no hay tema. -->
@@ -183,6 +183,17 @@
           <h2>Esta semana</h2>
           <span class="dyn-section-note">Vence el domingo</span>
         </div>
+        <!-- Gratitud y Cupones como menús de acceso, igual que
+             Configuración: fila con icono y ›, vista propia con
+             ‹ Dinámicas para volver (debug143z2). -->
+        <div id="dynMenu">
+          <button class="cfg-menu-row dyn-menu-row" id="dynMenuGratitud" data-dyn-open="gratitud"><span class="cfg-menu-label"><svg class="cfg-icon" viewBox="0 0 48 36" aria-hidden="true"><rect x="3" y="7" width="42" height="26" rx="5" fill="#b8a7e8"/><path d="M4 10l20 14L44 10" fill="none" stroke="#7b4fd3" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/><path d="M24 30s-5.5-3.4-5.5-6.6c0-1.9 1.4-3.1 3-3.1 1 0 1.9.5 2.5 1.3.6-.8 1.5-1.3 2.5-1.3 1.6 0 3 1.2 3 3.1C29.5 26.6 24 30 24 30z" fill="#f0568f"/></svg><span class="dyn-menu-text"><span class="dyn-menu-name">Caja de gratitud</span><span class="dyn-menu-status" id="dynGratitudeMenuStatus">La tuya: pendiente de enviar · La de tu pareja: pendiente</span></span></span><span class="cfg-chev">›</span></button>
+          <button class="cfg-menu-row dyn-menu-row" id="dynMenuCupones" data-dyn-open="cupones"><span class="cfg-menu-label"><svg class="cfg-icon" viewBox="0 0 48 36" aria-hidden="true"><path d="M4 10a4 4 0 0 1 4-4h32a4 4 0 0 1 4 4v5a5 5 0 0 0 0 10v1a4 4 0 0 1-4 4H8a4 4 0 0 1-4-4v-1a5 5 0 0 0 0-10z" fill="#f0568f"/><path d="M31 8v20" stroke="#fff" stroke-width="2.6" stroke-dasharray="3.4 3.4" stroke-linecap="round"/><path d="M17.5 25s-6-3.7-6-7.2c0-2 1.5-3.4 3.2-3.4 1.1 0 2.1.6 2.8 1.4.7-.8 1.7-1.4 2.8-1.4 1.7 0 3.2 1.4 3.2 3.4C23.5 21.3 17.5 25 17.5 25z" fill="#fff"/></svg><span class="dyn-menu-text"><span class="dyn-menu-name">Cupones</span><span class="dyn-menu-status" id="dynCouponMenuStatus">El tuyo: pendiente de canjear · El de tu pareja: pendiente</span></span></span><span class="cfg-chev">›</span></button>
+        </div>
+
+        <div class="dyn-view hidden" id="dynView-gratitud">
+          <button class="cfg-back" data-dyn-back>‹ Dinámicas</button>
+          <h2 class="cfg-view-title">Caja de gratitud</h2>
         <section class="panel feed-card" id="weeklyPanel">
           <p class="feed-kicker">Esta semana</p>
           <div class="dyn-card-head">
@@ -192,13 +203,15 @@
           <p class="dyn-status" id="gratitudeStatus">La tuya: pendiente de enviar · La de tu pareja: pendiente</p>
           <p class="dyn-expiry" id="gratitudeExpiry"></p>
           <div id="gratitudeDetail">
-          <div class="feed-grid">
-            <div class="feed-mini">
+          <div class="gratitude-spaces">
+            <div class="gratitude-space gratitude-space-write">
+              <h3>Tu gratitud</h3>
               <label class="field-label" for="gratitudeInput">Escríbele a tu pareja qué le agradeces</label>
-              <textarea class="text-input" id="gratitudeInput" maxlength="500" rows="3"></textarea>
+              <textarea class="text-input" id="gratitudeInput" maxlength="500" rows="5"></textarea>
               <div class="btn-row"><button class="btn" id="gratitudeSendBtn">Enviar gratitud</button></div>
             </div>
-            <div class="feed-mini feed-mini-center">
+            <div class="gratitude-space gratitude-space-received">
+              <h3>La gratitud de tu pareja</h3>
               <button class="heart-box" id="heartBoxBtn" aria-label="Abrir caja de gratitud"><img src="icon-192.png" alt="" /><span class="bow">🎀</span></button>
               <p class="sub feed-mini-note">Toca el sobre para abrirla</p>
               <div class="btn-row"><button class="btn ghost" id="gratitudeHistoryBtn">Ver gratitudes</button></div>
@@ -222,7 +235,11 @@
           </div>
           <p class="msg" id="weeklyMsg"></p>
         </section>
+        </div>
 
+        <div class="dyn-view hidden" id="dynView-cupones">
+          <button class="cfg-back" data-dyn-back>‹ Dinámicas</button>
+          <h2 class="cfg-view-title">Cupones</h2>
         <section class="panel feed-card" id="couponPanel">
           <p class="feed-kicker">Esta semana</p>
           <div class="dyn-card-head">
@@ -243,6 +260,7 @@
           <p class="streak-big feed-score" id="couponScore"></p>
           </div>
         </section>
+        </div>
       </section>
       </div>
 
@@ -387,6 +405,6 @@
          cargarse antes del script principal. -->
     <script src="libsodium.js"></script>
     <script src="libsodium-wrappers.js"></script>
-    <script src="app.js?v=debug143z"></script>
+    <script src="app.js?v=debug143z2"></script>
   </body>
 </html>
