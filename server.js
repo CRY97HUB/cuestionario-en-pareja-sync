@@ -836,6 +836,54 @@ app.post("/api/rooms/auto", (req, res) => {
 });
 
 
+/* Buzón temporal 1.4.3: solo texto cifrado E2E en memoria,
+ * máximo 7 días, se borra al recogerse (ack). */
+const mailbox = new Map(); // box -> Map(id -> {cipher, expiresAt})
+const mailboxAcks = new Map(); // box -> Map(id -> expiresAt)
+function pruneMailbox() {
+  const now = Date.now();
+  for (const [box, items] of mailbox) {
+    for (const [id, it] of items) if (now >= it.expiresAt) items.delete(id);
+    if (!items.size) mailbox.delete(box);
+  }
+  for (const [box, acks] of mailboxAcks) {
+    for (const [id, exp] of acks) if (now >= exp) acks.delete(id);
+    if (!acks.size) mailboxAcks.delete(box);
+  }
+}
+function validBox(v) { return typeof v === "string" && /^[A-Za-z0-9_-]{16,64}$/.test(v); }
+app.post("/api/mailbox/:box", (req, res) => {
+  if (!validBox(req.params.box)) return res.status(400).json({ error: "Buzón no válido." });
+  const id = String((req.body && req.body.id) || "");
+  const cipher = String((req.body && req.body.cipher) || "");
+  if (!/^[A-Za-z0-9_-]{8,80}$/.test(id) || cipher.length < 16 || cipher.length > 4096
+      || !/^[A-Za-z0-9+/]+={0,2}$/.test(cipher)) {
+    return res.status(400).json({ error: "Mensaje no válido." });
+  }
+  pruneMailbox();
+  if (!mailbox.has(req.params.box)) mailbox.set(req.params.box, new Map());
+  mailbox.get(req.params.box).set(id, { cipher, expiresAt: Date.now() + 7 * 86400000 });
+  res.json({ ok: true });
+});
+app.get("/api/mailbox/:box", (req, res) => {
+  if (!validBox(req.params.box)) return res.status(400).json({ error: "Buzón no válido." });
+  pruneMailbox();
+  const items = [...(mailbox.get(req.params.box) || new Map())].map(([id, it]) => ({ id, cipher: it.cipher }));
+  const acks = [...(mailboxAcks.get(req.params.box) || new Map()).keys()];
+  res.json({ items, acks });
+});
+app.post("/api/mailbox/:box/ack", (req, res) => {
+  if (!validBox(req.params.box)) return res.status(400).json({ error: "Buzón no válido." });
+  const id = String((req.body && req.body.id) || "");
+  if (!/^[A-Za-z0-9_-]{8,80}$/.test(id)) return res.status(400).json({ error: "Mensaje no válido." });
+  pruneMailbox();
+  const items = mailbox.get(req.params.box);
+  if (items) items.delete(id);
+  if (!mailboxAcks.has(req.params.box)) mailboxAcks.set(req.params.box, new Map());
+  mailboxAcks.get(req.params.box).set(id, Date.now() + 7 * 86400000);
+  res.json({ ok: true });
+});
+
 app.listen(PORT, () => {
   console.log("Cuestionario en pareja (sync) escuchando en el puerto " + PORT);
 });
