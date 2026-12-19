@@ -1426,8 +1426,7 @@ function computeStreak(dates, todayStr) {
 }
 /* Racha viva estilo Aural (debug143z), adaptada al
    cuestionario: odómetro que cuenta al asomarse la tarjeta,
-   semana marcada según el historial local y «Tu semana» con
-   las puntuaciones. Todo sale de cq-history en este teléfono
+   semana marcada según el historial local. Todo sale de cq-history en este teléfono
    y del día de Cuba del servidor; nada nuevo viaja. */
 var streakOdometerArmed = null;
 function armStreakOdometer(panel, target) {
@@ -1460,9 +1459,7 @@ function armStreakOdometer(panel, target) {
 }
 function renderStreakWeek(h, todayStr) {
   var weekEl = document.getElementById("streakWeek");
-  var barsEl = document.getElementById("weekBars");
-  var lineEl = document.getElementById("weekScoreLine");
-  if (!weekEl || !barsEl) return;
+  if (!weekEl) return;
   var byDate = {};
   h.forEach(function (e) { byDate[e.date] = e; });
   var today = new Date(parseInt(todayStr.slice(0, 4), 10),
@@ -1471,34 +1468,20 @@ function renderStreakWeek(h, todayStr) {
   monday.setDate(today.getDate() - ((today.getDay() + 6) % 7));
   var names = ["L", "M", "X", "J", "V", "S", "D"];
   var full = ["lunes", "martes", "miércoles", "jueves", "viernes", "sábado", "domingo"];
-  weekEl.innerHTML = ""; barsEl.innerHTML = "";
-  var played = 0, total = 0;
+  weekEl.innerHTML = "";
   for (var i = 0; i < 7; i++) {
     var d = new Date(monday); d.setDate(monday.getDate() + i);
     var ds = dateStrOf(d);
     var entry = byDate[ds];
     var isToday = ds === todayStr;
     var future = ds > todayStr;
-    if (entry) { played++; total += Number(entry.score) || 0; }
     var cell = document.createElement("div");
     cell.className = "streak-day" + (entry ? " done" : "") + (isToday ? " today" : "") + (future ? " future" : "");
     cell.title = full[i] + (entry ? ": jugado, " + entry.score + " de 10" : future ? ": aún no llega" : ": sin jugar");
     cell.innerHTML = "<span class='streak-day-name'>" + names[i] + "</span>" +
       "<span class='streak-day-dot'>" + (entry ? "✓" : d.getDate()) + "</span>";
     weekEl.appendChild(cell);
-    var col = document.createElement("div");
-    col.className = "week-bar-col" + (isToday ? " today" : "");
-    var score = entry ? Number(entry.score) || 0 : null;
-    col.innerHTML = "<span class='week-bar-score'>" + (score === null ? "—" : score) + "</span>" +
-      "<span class='week-bar-track'><span class='week-bar-fill' style='height:" +
-      (score === null ? 0 : Math.max(8, score * 10)) + "%'></span></span>" +
-      "<span class='week-bar-name'>" + names[i] + "</span>";
-    barsEl.appendChild(col);
   }
-  if (lineEl) lineEl.textContent = played
-    ? played + (played === 1 ? " día jugado" : " días jugados") + " esta semana · " +
-      total + " puntos en total"
-    : "Todavía sin partidas esta semana. Hoy es un buen día para empezar.";
 }
 function renderStreak() {
   var panel = document.getElementById("streakPanel");
