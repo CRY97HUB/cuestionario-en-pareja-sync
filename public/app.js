@@ -1385,15 +1385,96 @@ function computeStreak(dates, todayStr) {
   }
   return streak;
 }
+/* Racha viva estilo Aural (debug143z), adaptada al
+   cuestionario: odómetro que cuenta al asomarse la tarjeta,
+   semana marcada según el historial local y «Tu semana» con
+   las puntuaciones. Todo sale de cq-history en este teléfono
+   y del día de Cuba del servidor; nada nuevo viaja. */
+var streakOdometerArmed = null;
+function armStreakOdometer(panel, target) {
+  var el = document.getElementById("streakCount");
+  if (!el) return;
+  var reduced = false;
+  try { reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches; } catch (e) {}
+  function run() {
+    if (reduced || target <= 0) { el.textContent = String(target); return; }
+    var start = null, dur = 900;
+    function step(ts) {
+      if (!start) start = ts;
+      var p = Math.min(1, (ts - start) / dur);
+      var eased = 1 - Math.pow(1 - p, 3);
+      el.textContent = String(Math.round(target * eased));
+      if (p < 1) requestAnimationFrame(step);
+    }
+    el.textContent = "0";
+    requestAnimationFrame(step);
+  }
+  if (streakOdometerArmed) { streakOdometerArmed.disconnect(); streakOdometerArmed = null; }
+  if (!("IntersectionObserver" in window)) { run(); return; }
+  streakOdometerArmed = new IntersectionObserver(function (entries) {
+    if (entries.some(function (en) { return en.isIntersecting; })) {
+      streakOdometerArmed.disconnect(); streakOdometerArmed = null;
+      run();
+    }
+  }, { threshold: 0.35 });
+  streakOdometerArmed.observe(panel);
+}
+function renderStreakWeek(h, todayStr) {
+  var weekEl = document.getElementById("streakWeek");
+  var barsEl = document.getElementById("weekBars");
+  var lineEl = document.getElementById("weekScoreLine");
+  if (!weekEl || !barsEl) return;
+  var byDate = {};
+  h.forEach(function (e) { byDate[e.date] = e; });
+  var today = new Date(parseInt(todayStr.slice(0, 4), 10),
+    parseInt(todayStr.slice(4, 6), 10) - 1, parseInt(todayStr.slice(6, 8), 10));
+  var monday = new Date(today);
+  monday.setDate(today.getDate() - ((today.getDay() + 6) % 7));
+  var names = ["L", "M", "X", "J", "V", "S", "D"];
+  var full = ["lunes", "martes", "miércoles", "jueves", "viernes", "sábado", "domingo"];
+  weekEl.innerHTML = ""; barsEl.innerHTML = "";
+  var played = 0, total = 0;
+  for (var i = 0; i < 7; i++) {
+    var d = new Date(monday); d.setDate(monday.getDate() + i);
+    var ds = dateStrOf(d);
+    var entry = byDate[ds];
+    var isToday = ds === todayStr;
+    var future = ds > todayStr;
+    if (entry) { played++; total += Number(entry.score) || 0; }
+    var cell = document.createElement("div");
+    cell.className = "streak-day" + (entry ? " done" : "") + (isToday ? " today" : "") + (future ? " future" : "");
+    cell.title = full[i] + (entry ? ": jugado, " + entry.score + " de 10" : future ? ": aún no llega" : ": sin jugar");
+    cell.innerHTML = "<span class='streak-day-name'>" + names[i] + "</span>" +
+      "<span class='streak-day-dot'>" + (entry ? "✓" : d.getDate()) + "</span>";
+    weekEl.appendChild(cell);
+    var col = document.createElement("div");
+    col.className = "week-bar-col" + (isToday ? " today" : "");
+    var score = entry ? Number(entry.score) || 0 : null;
+    col.innerHTML = "<span class='week-bar-score'>" + (score === null ? "—" : score) + "</span>" +
+      "<span class='week-bar-track'><span class='week-bar-fill' style='height:" +
+      (score === null ? 0 : Math.max(8, score * 10)) + "%'></span></span>" +
+      "<span class='week-bar-name'>" + names[i] + "</span>";
+    barsEl.appendChild(col);
+  }
+  if (lineEl) lineEl.textContent = played
+    ? played + (played === 1 ? " día jugado" : " días jugados") + " esta semana · " +
+      total + " puntos en total"
+    : "Todavía sin partidas esta semana. Hoy es un buen día para empezar.";
+}
 function renderStreak() {
   var panel = document.getElementById("streakPanel");
   var h = loadHistory();
   if (!h.length) { panel.classList.add("hidden"); return; }
-  var streak = computeStreak(h.map(function (e) { return e.date; }), cubaTodayStrLocal());
+  var todayStr = cubaTodayStrLocal();
+  var streak = computeStreak(h.map(function (e) { return e.date; }), todayStr);
   var line = document.getElementById("streakLine");
-  if (streak >= 2) line.innerHTML = "<span>" + streak + " días</span> seguidos jugando";
-  else if (streak === 1) line.innerHTML = "<span>1 día</span> de racha. ¡A por el siguiente!";
-  else line.textContent = "Su historial";
+  if (streak >= 2) line.textContent = "seguidos jugando en pareja";
+  else if (streak === 1) line.textContent = "de racha. ¡A por el siguiente!";
+  else line.textContent = "Su historial en este teléfono";
+  var unit = document.getElementById("streakUnit");
+  if (unit) unit.textContent = streak === 1 ? "día" : "días";
+  renderStreakWeek(h, todayStr);
+  armStreakOdometer(panel, streak);
   var list = document.getElementById("historyList");
   list.innerHTML = "";
   h.slice(-5).reverse().forEach(function (e) {
