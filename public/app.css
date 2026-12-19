@@ -464,16 +464,16 @@ html[data-theme="navidad"] .tab-bar {
 .envelope-text{font-family:"Segoe Script","Brush Script MT","Comic Sans MS",cursive;font-style:italic;color:#4a3b2a;font-size:1.35rem}
 
 /* Configuración limpia: filas tocables con chevron */
-.cfg-row{display:flex;align-items:center;justify-content:space-between;gap:14px;width:100%;padding:14px 4px;background:none;border:0;border-bottom:1px solid rgba(255,255,255,.08);color:inherit;font:inherit;font-weight:700;text-align:left;cursor:pointer}
-.cfg-chev{color:var(--muted,#9a93b8);font-size:1.3rem;line-height:1}
+.cfg-row{display:grid;grid-template-columns:minmax(0,1fr) 24px;column-gap:12px;align-items:center;width:100%;padding:14px 4px;background:none;border:0;border-bottom:1px solid rgba(255,255,255,.08);color:inherit;font:inherit;font-weight:700;text-align:left;cursor:pointer}
+.cfg-chev{color:var(--muted,#9a93b8);font-size:1.3rem;line-height:1;flex:0 0 24px;width:24px;text-align:center;align-self:center}
 .cfg-note{margin:6px 0 10px!important;font-size:.85rem}
 .cfg-link{background:none;border:0;color:var(--muted,#9a93b8);font:inherit;font-size:.9rem;text-decoration:underline;cursor:pointer;padding:6px 0}
 
-.cfg-menu-row{display:flex;justify-content:space-between;align-items:center;width:100%;padding:18px;margin:0 0 12px;border:0;border-radius:20px;background:rgba(255,255,255,.06);color:inherit;font:inherit;font-size:1.1rem;cursor:pointer;text-align:left}
+.cfg-menu-row{display:grid;grid-template-columns:minmax(0,1fr) 24px;column-gap:12px;align-items:center;width:100%;padding:18px;margin:0 0 12px;border:0;border-radius:20px;background:rgba(255,255,255,.06);color:inherit;font:inherit;font-size:1.1rem;cursor:pointer;text-align:left}
 .cfg-back{background:none;border:0;color:#f0568f;font:inherit;cursor:pointer;padding:6px 0}
 .cfg-view-title{margin:4px 0 14px}
 
-.cfg-menu-label{display:flex;align-items:center;gap:14px}
+.cfg-menu-label{display:flex;align-items:center;gap:14px;min-width:0;flex:1 1 auto;padding-right:4px}
 .cfg-icon{width:34px;height:28px;flex:0 0 auto}
 
 /* Botones por apariencia (debug143s): cada modo tiñe primario,
@@ -619,7 +619,7 @@ html[data-theme="claro"] .tab-panel.feed .feed-card{box-shadow:0 12px 30px rgba(
    crema y cupones rosa/lavanda intactos. */
 .dyn-menu-row{margin:0;text-align:left}
 .dyn-menu-row .cfg-menu-label{min-width:0}
-.dyn-menu-text{display:flex;flex-direction:column;gap:2px;min-width:0}
+.dyn-menu-text{display:flex;flex-direction:column;gap:2px;min-width:0;flex:1 1 auto;padding-right:8px;overflow-wrap:break-word}
 .dyn-menu-name{font-weight:700}
 .dyn-menu-status{font-size:.85rem;font-weight:400;color:var(--muted)}
 #dynMenu{display:grid;gap:18px;min-width:0}
