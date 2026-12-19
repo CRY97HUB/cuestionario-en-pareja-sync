@@ -9,7 +9,8 @@
     <link rel="apple-touch-icon" href="icon-192.png" />
     <link rel="manifest" href="manifest.json" />
     <title>Cuestionario en pareja · Sala sincronizada</title>
-    <link rel="stylesheet" href="app.css?v=debug143s" />
+    <script src="appearance-init.js?v=debug143t"></script>
+    <link rel="stylesheet" href="app.css?v=debug143t" />
   </head>
   <body>
     <!-- Tarjeta de medianoche: solo se muestra cuando hoy no hay tema. -->
@@ -234,11 +235,14 @@
           <h2 class="cfg-view-title">Apariencia</h2>
 <section class="panel">
           <h2>Modo de apariencia</h2>
-          <p class="sub">Se aplica al instante y queda guardado en este teléfono. En Navidad, Fin de año y Año Nuevo, la apariencia de temporada se aplica como capa sobre el modo elegido.</p>
+          <p class="sub">Se aplica al instante y queda guardado en este teléfono. Navidad, Fin de año y Año Nuevo son apariencias independientes, como las demás.</p>
           <label class="theme-row"><span>Clásico</span><input type="radio" name="appearance" value="clasico" /></label>
           <label class="theme-row"><span>Claro</span><input type="radio" name="appearance" value="claro" /></label>
           <label class="theme-row"><span>Oscuro</span><input type="radio" name="appearance" value="oscuro" /></label>
           <label class="theme-row"><span>Sistema</span><input type="radio" name="appearance" value="sistema" /></label>
+          <label class="theme-row"><span>Navidad</span><input type="radio" name="appearance" value="navidad" /></label>
+          <label class="theme-row"><span>Fin de año</span><input type="radio" name="appearance" value="fin" /></label>
+          <label class="theme-row"><span>Año Nuevo</span><input type="radio" name="appearance" value="nuevo" /></label>
         </section>
                 </div>
 <div class="cfg-view hidden" id="cfgView-app">
@@ -323,6 +327,6 @@
          cargarse antes del script principal. -->
     <script src="libsodium.js"></script>
     <script src="libsodium-wrappers.js"></script>
-    <script src="app.js?v=debug143s"></script>
+    <script src="app.js?v=debug143t"></script>
   </body>
 </html>

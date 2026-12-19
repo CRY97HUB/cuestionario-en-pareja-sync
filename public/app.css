@@ -26,14 +26,19 @@
   --warn: #ffc46b;
   --bad: #ff8f8f;
   --radius: 22px;
+  --chip-ink:#ffb9d2; --chip-line:#5c2c44;
+  --featured-a:#40202f; --featured-b:#2c2149;
+  --tag-perfect-bg:#332a58; --tag-partial-bg:#3a2f16; --tag-partial-line:#6b5518;
+  --glow-a:rgba(240,86,143,.14); --glow-b:rgba(111,92,192,.16);
+  --perfect-a:#7d6ac4; --perfect-b:#5a48a5; --perfect-ink:#ffffff; --perfect-label:#e6defc;
 }
 * { box-sizing: border-box; }
 html { scroll-behavior: smooth; background: var(--bg); min-height: 100%; }
 body {
   margin: 0; min-height: 100vh;
   background:
-    radial-gradient(720px 420px at 85% -80px, rgba(240, 86, 143, .14), transparent 60%),
-    radial-gradient(820px 520px at -10% 22%, rgba(111, 92, 192, .16), transparent 60%),
+    radial-gradient(720px 420px at 85% -80px, var(--glow-a), transparent 60%),
+    radial-gradient(820px 520px at -10% 22%, var(--glow-b), transparent 60%),
     var(--bg);
   color: var(--ink);
   font-family: "Nunito", system-ui, sans-serif;
@@ -58,7 +63,7 @@ button { cursor: pointer; }
   min-height: 36px;
 }
 .chip strong { color: var(--ink); font-variant-numeric: tabular-nums; }
-.chip.pink { background: var(--pink-deep); border-color: #5c2c44; color: #ffb9d2; }
+.chip.pink { background: var(--pink-deep); border-color: var(--chip-line); color: var(--chip-ink); }
 .day-head h1 { font-size: clamp(1.9rem, 6.4vw, 2.6rem); font-weight: 800; letter-spacing: -.01em; }
 .day-head p { color: var(--muted); margin: 10px 0 0; max-width: 34rem; }
 
@@ -154,11 +159,11 @@ input.text-input.code { text-align: center; font-size: 1.3rem; letter-spacing: .
   border: 2px solid var(--faint); display: grid; place-items: center;
   color: transparent; font-size: .95rem; line-height: 1;
 }
-.opt[aria-pressed="true"] { background: #332a58; border-color: var(--violet); }
+ .opt[aria-pressed="true"] { background: var(--tag-perfect-bg); border-color: var(--violet); }
 .opt[aria-pressed="true"] .box { background: var(--violet); border-color: var(--violet); color: #fff; }
 .opt.depends { border-style: dashed; border-color: var(--line); color: var(--lav); background: transparent; }
 .opt.depends .box { border-radius: 50%; }
-.opt.depends[aria-pressed="true"] { background: #332a58; border-color: var(--lav); border-style: solid; }
+.opt.depends[aria-pressed="true"] { background: var(--tag-perfect-bg); border-color: var(--lav); border-style: solid; }
 .opt.depends[aria-pressed="true"] .box { background: var(--lav); border-color: var(--lav); color: #241b45; }
 .qhint { min-height: 1.3em; margin: 9px 2px 0; font-size: .88rem; color: var(--warn); font-weight: 700; }
 .finish-zone { margin-top: 24px; }
@@ -181,8 +186,8 @@ input.text-input.code { text-align: center; font-size: 1.3rem; letter-spacing: .
 .score-sub { color: var(--muted); margin-top: 8px; }
 .score-tags { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin-top: 14px; }
 .tag { border-radius: 999px; padding: 7px 14px; font-size: .86rem; font-weight: 800; min-height: 36px; display: inline-flex; align-items: center; }
-.tag.perfect { background: #332a58; color: var(--lav); border: 1px solid var(--violet); }
-.tag.partial { background: #3a2f16; color: var(--warn); border: 1px solid #6b5518; }
+.tag.perfect { background: var(--tag-perfect-bg); color: var(--lav); border: 1px solid var(--violet); }
+.tag.partial { background: var(--tag-partial-bg); color: var(--warn); border: 1px solid var(--tag-partial-line); }
 .tag.none { background: var(--card-2); color: var(--muted); border: 1px solid var(--line); }
 .rcard {
   background: var(--card); border: 1px solid var(--line); border-radius: var(--radius);
@@ -190,10 +195,10 @@ input.text-input.code { text-align: center; font-size: 1.3rem; letter-spacing: .
 }
 .perfect-card {
   position: relative; overflow: hidden;
-  background: linear-gradient(130deg, #7d6ac4, #5a48a5);
+  background: linear-gradient(130deg, var(--perfect-a), var(--perfect-b)); color: var(--perfect-ink);
   border-radius: 16px; padding: 16px; margin-top: 4px;
 }
-.perfect-card .pc-label { font-size: .92rem; color: #e6defc; font-weight: 700; display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+.perfect-card .pc-label { font-size: .92rem; color: var(--perfect-label); font-weight: 700; display: flex; justify-content: space-between; align-items: center; gap: 10px; }
 .perfect-card .pc-answer { font-family: "Baloo 2", sans-serif; font-weight: 700; font-size: 1.28rem; margin-top: 5px; line-height: 1.25; }
 .perfect-card svg { position: absolute; right: -6px; bottom: -14px; opacity: .28; pointer-events: none; }
 .avatars { display: inline-flex; }
@@ -212,8 +217,8 @@ input.text-input.code { text-align: center; font-size: 1.3rem; letter-spacing: .
 .ans-row .avatar { margin-top: 2px; }
 .ans-row .avatar.partner { margin-left: 0; }
 .partial-badge {
-  display: inline-block; margin-top: 10px; background: #3a2f16; color: var(--warn);
-  border: 1px solid #6b5518; border-radius: 999px; padding: 6px 13px;
+  display: inline-block; margin-top: 10px; background: var(--tag-partial-bg); color: var(--warn);
+  border: 1px solid var(--tag-partial-line); border-radius: 999px; padding: 6px 13px;
   font-size: .85rem; font-weight: 800;
 }
 .shared-note { color: var(--warn); font-weight: 700; font-size: .92rem; margin-top: 8px; }
@@ -221,12 +226,12 @@ footer { margin-top: 40px; text-align: center; color: var(--faint); font-size: .
 
 /* ---------- Fase 3: aviso, destacada, racha e historial ---------- */
 .finish-banner {
-  background: var(--pink-deep); border: 1px solid #5c2c44; color: #ffb9d2;
+  background: var(--pink-deep); border: 1px solid var(--chip-line); color: var(--chip-ink);
   border-radius: 16px; padding: 14px 16px; margin-top: 26px;
   font-weight: 800; text-align: center;
 }
 .featured-card {
-  background: linear-gradient(130deg, #40202f, #2c2149);
+  background: linear-gradient(130deg, var(--featured-a), var(--featured-b));
   border: 1px solid var(--pink); border-radius: var(--radius);
   padding: 18px; margin-top: 16px;
 }
@@ -275,144 +280,97 @@ footer { margin-top: 40px; text-align: center; color: var(--faint); font-size: .
 /* ---------- Apariencia elegida (debug 1.4.3) ----------
    Clásico = paleta original; Claro/Oscuro cambian variables;
    Sistema resuelve a Claro u Oscuro según el teléfono.
-   La temporada va después y actúa como capa encima. */
-body[data-theme="claro"]{
+   Navidad, Fin de año y Año Nuevo son apariencias independientes elegibles: ya no capa ni automáticas por fecha. */
+html[data-theme="claro"]{
   --bg:#f6f2fb;--bg-soft:#efe8f8;--card:#ffffff;--card-2:#f1eaf9;
   --line:#e0d4f2;--ink:#2a2140;--muted:#6b5f8a;--faint:#978bb5;
   --pink:#e0447c;--pink-deep:#fde3ee;--lav:#7a63c9;
   --violet:#6f5cc0;--violet-deep:#5847a3;
+  --chip-ink:#b01e57;--chip-line:#f3b8cf;
+  --featured-a:#fde3ee;--featured-b:#e9e2fb;
+  --tag-perfect-bg:#e9e2fb;--tag-partial-bg:#fdf0d3;--tag-partial-line:#e8cf8f;--warn:#9a6a08;
+  --glow-a:rgba(240,86,143,.10);--glow-b:rgba(111,92,192,.10);
+  --perfect-a:#8a76d6;--perfect-b:#6f5cc0;
 }
-body[data-theme="oscuro"]{
+html[data-theme="oscuro"]{
   --bg:#09090e;--bg-soft:#101016;--card:#16161e;--card-2:#1e1e28;
   --line:#2c2c3a;--ink:#f2f2f5;--muted:#a9a9b8;--faint:#7d7d8f;
   --pink:#f0568f;--pink-deep:#331826;--lav:#c9b8ff;
   --violet:#5a4aa8;--violet-deep:#483a8a;
+  --chip-ink:#ffb9d2;--chip-line:#5c2c44;
+  --featured-a:#2b1620;--featured-b:#1d1830;
+  --tag-perfect-bg:#262038;--tag-partial-bg:#2e2612;--tag-partial-line:#5c4a16;
+  --glow-a:transparent;--glow-b:transparent;
+  --perfect-a:#4c3f8f;--perfect-b:#382c6e;
 }
 .theme-row{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:14px 4px;border-bottom:1px solid var(--line);font-weight:700;cursor:pointer}
 .theme-row input{width:22px;height:22px;accent-color:var(--pink)}
-body[data-theme="claro"] .cfg-menu-row{background:rgba(42,33,64,.05)}
-body[data-theme="claro"] .guide-card,body[data-theme="claro"] .history-card{background:#ffffff;color:var(--ink)}
-body[data-theme="claro"] .tab-bar{box-shadow:0 10px 30px rgba(42,33,64,.15)}
+html[data-theme="claro"] .cfg-menu-row{background:rgba(42,33,64,.05)}
+html[data-theme="claro"] .guide-card,html[data-theme="claro"] .history-card{background:#ffffff;color:var(--ink)}
+html[data-theme="claro"] .tab-bar{box-shadow:0 10px 30px rgba(42,33,64,.15)}
 
-/* ---------- Apariencia temporal de temporada (1.3.1) ----------
-   Navidad 14–25 dic 2026 · Fin de año 26–31 dic 2026 ·
-   Año Nuevo 31 dic 23:59:50 – 2 ene 2027 (hora de Cuba).
-   La página pone data-season en <body>; fuera de plazo, normal. */
-body[data-season="navidad"] {
+/* ---------- Apariencias de temporada (independientes) ----------
+   Se eligen en Configuración como cualquier otra apariencia;
+   no se aplican por fecha ni sobre las demás. */
+html[data-theme="navidad"] {
   --bg: #0d1a14; --bg-soft: #12241b; --card: #16291f; --card-2: #1d3528;
   --line: #2c4a38; --pink: #e5484d; --pink-deep: #3d1a1c; --lav: #a8d8b9;
   --violet: #2f7d4f; --violet-deep: #256b42; --muted: #b9d6c2; --faint: #8fb59c;
+  --ink:#f3f8f4; --chip-ink:#ffc9c9; --chip-line:#6b2c2e;
+  --featured-a:#3d1a1c; --featured-b:#16291f;
+  --tag-perfect-bg:#1d3528; --tag-partial-bg:#33270f; --tag-partial-line:#6b5518;
+  --glow-a:rgba(229,72,77,.13); --glow-b:rgba(47,125,79,.16);
+  --perfect-a:#2f7d4f; --perfect-b:#256b42; --perfect-label:#d9f2e2;
 }
-body[data-season="fin"] {
+html[data-theme="fin"] {
   --bg: #171208; --bg-soft: #201809; --card: #271d0d; --card-2: #322612;
   --line: #4d3a1a; --lav: #f0d9a0;
   --violet: #b8860b; --violet-deep: #96700a; --muted: #ddc99a; --faint: #b39f6e;
+  --ink:#fbf3dd; --pink:#e8b34b; --pink-deep:#3a2a0d;
+  --chip-ink:#ffe1a0; --chip-line:#6b5518;
+  --featured-a:#3a2a0d; --featured-b:#271d0d;
+  --tag-perfect-bg:#322612; --tag-partial-bg:#3a2f16; --tag-partial-line:#6b5518;
+  --glow-a:rgba(232,179,75,.14); --glow-b:rgba(184,134,11,.14);
+  --perfect-a:#b8860b; --perfect-b:#96700a; --perfect-label:#fff3d6;
 }
-body[data-season="nuevo"] {
+html[data-theme="nuevo"] {
   --bg: #0a1226; --bg-soft: #0f1a36; --card: #142242; --card-2: #1a2c54;
   --line: #2a4176; --lav: #a9c6ff;
   --violet: #3d6bd8; --violet-deep: #2f56b5; --muted: #bccdf2; --faint: #8ea6d8;
-}
-/* Temporada sobre modo claro: misma capa, en claro. */
-body[data-theme="claro"][data-season="navidad"]{
-  --bg:#eef6f0;--bg-soft:#e2efe5;--card:#ffffff;--card-2:#e8f3ea;
-  --line:#c4ddca;--ink:#1d3325;--muted:#4d6b57;--faint:#7d9a87;
-  --pink:#d63a3f;--pink-deep:#fbe3e4;--lav:#2f7d4f;--violet:#2f7d4f;--violet-deep:#256b42;
-}
-body[data-theme="claro"][data-season="fin"]{
-  --bg:#faf4e3;--bg-soft:#f4ead0;--card:#fffdf6;--card-2:#f7eed6;
-  --line:#e6d5a8;--ink:#3d2f10;--muted:#7a6535;--faint:#a68f5a;
-  --pink:#c98a12;--pink-deep:#f7ead0;--lav:#96700a;--violet:#b8860b;--violet-deep:#96700a;
-}
-body[data-theme="claro"][data-season="nuevo"]{
-  --bg:#edf2fc;--bg-soft:#e0e9f8;--card:#ffffff;--card-2:#e6eefb;
-  --line:#c2d4f2;--ink:#16294d;--muted:#4d6390;--faint:#7d94bd;
-  --pink:#d9a441;--pink-deep:#f7ecd4;--lav:#3d6bd8;--violet:#3d6bd8;--violet-deep:#2f56b5;
-}
-/* Temporada sobre Clásico frente a Oscuro: no deben verse iguales.
-   Clásico conserva el fondo azulado/morado de la app, teñido de
-   temporada y con sus resplandores de color. Oscuro queda en negro
-   neutro, sin resplandores, con acentos de temporada más sobrios.
-   Sistema resuelve a Claro u Oscuro, así que hereda el suyo. */
-body[data-theme="clasico"][data-season="navidad"]{
-  --bg:#10161f;--bg-soft:#151e2a;--card:#1a2433;--card-2:#223044;
-  --line:#32465c;--ink:#f3effc;--muted:#b4c9c4;--faint:#8aa3a8;
-  --pink:#e5484d;--pink-deep:#3d1a24;--lav:#a8d8b9;
-  --violet:#2f7d4f;--violet-deep:#256b42;
-}
-body[data-theme="clasico"][data-season="fin"]{
-  --bg:#17121d;--bg-soft:#1f1826;--card:#261e30;--card-2:#31273c;
-  --line:#4a3a52;--ink:#f3effc;--muted:#d8c6c2;--faint:#a894a6;
-  --pink:#f0568f;--pink-deep:#40202f;--lav:#f0d9a0;
-  --violet:#b8860b;--violet-deep:#96700a;
-}
-body[data-theme="clasico"][data-season="nuevo"]{
-  --bg:#0e1026;--bg-soft:#141736;--card:#1a1e42;--card-2:#222856;
-  --line:#343a74;--ink:#f3effc;--muted:#bcc3ee;--faint:#8e96c8;
-  --pink:#f0568f;--pink-deep:#40202f;--lav:#a9c6ff;
-  --violet:#3d6bd8;--violet-deep:#2f56b5;
-}
-body[data-theme="oscuro"][data-season]{
-  --bg:#070708;--bg-soft:#0d0d0f;--card:#121214;--card-2:#1a1a1d;
-  --ink:#f2f2f5;--muted:#a9a9b8;--faint:#7d7d8f;
-  background:var(--bg);
-}
-body[data-theme="oscuro"][data-season="navidad"]{
-  --line:#26302a;--pink:#c94f52;--pink-deep:#2b1719;--lav:#8fb8a0;
-  --violet:#3f6b52;--violet-deep:#33573f;
-}
-body[data-theme="oscuro"][data-season="fin"]{
-  --line:#302a20;--pink:#b98a3e;--pink-deep:#2b2113;--lav:#cbb27f;
-  --violet:#8a6a24;--violet-deep:#70561d;
-}
-body[data-theme="oscuro"][data-season="nuevo"]{
-  --line:#232a38;--pink:#c9a86a;--pink-deep:#2b2417;--lav:#8fa8d8;
-  --violet:#3a5a9e;--violet-deep:#2f4a82;
-}
-/* En Oscuro, la nieve y las luces de Navidad también se atenúan. */
-body[data-theme="oscuro"][data-season="navidad"] .how,
-body[data-theme="oscuro"][data-season="navidad"] section.panel,
-body[data-theme="oscuro"][data-season="navidad"] .btn,
-body[data-theme="oscuro"][data-season="navidad"] .chip,
-body[data-theme="oscuro"][data-season="navidad"] input{
-  border-color:rgba(240,248,255,.28);
-  box-shadow:0 -3px 0 0 rgba(255,255,255,.45) inset;
-}
-body[data-theme="oscuro"][data-season="navidad"] .how::before,
-body[data-theme="oscuro"][data-season="navidad"] section.panel::before{
-  opacity:.55;filter:none;
-}
-body[data-theme="oscuro"][data-season="navidad"] .tab-bar{
-  border-top-color:rgba(240,248,255,.28);
-  box-shadow:0 -3px 0 0 rgba(255,255,255,.45) inset;
+  --ink:#eef3ff; --pink:#e8b34b; --pink-deep:#33270f;
+  --chip-ink:#ffe1a0; --chip-line:#6b5518;
+  --featured-a:#33270f; --featured-b:#142242;
+  --tag-perfect-bg:#1a2c54; --tag-partial-bg:#33270f; --tag-partial-line:#6b5518;
+  --glow-a:rgba(232,179,75,.12); --glow-b:rgba(61,107,216,.18);
+  --perfect-a:#3d6bd8; --perfect-b:#2f56b5; --perfect-label:#dbe7ff;
 }
 .season-banner {
   text-align: center; font-family: "Baloo 2", sans-serif; font-weight: 800;
   font-size: 1.05rem; color: var(--pink); margin: 0 0 14px;
   letter-spacing: .02em;
 }
-body[data-season] .wrap { position: relative; }
-body[data-season="navidad"] .season-banner::before,
-body[data-season="navidad"] .season-banner::after { content: " ❄ "; color: var(--lav); }
-body[data-season="fin"] .season-banner::before,
-body[data-season="fin"] .season-banner::after { content: " ✦ "; color: var(--lav); }
-body[data-season="nuevo"] .season-banner::before,
-body[data-season="nuevo"] .season-banner::after { content: " 🎆 "; }
+html[data-theme="navidad"] .wrap,html[data-theme="fin"] .wrap,html[data-theme="nuevo"] .wrap { position: relative; }
+html[data-theme="navidad"] .season-banner::before,
+html[data-theme="navidad"] .season-banner::after { content: " ❄ "; color: var(--lav); }
+html[data-theme="fin"] .season-banner::before,
+html[data-theme="fin"] .season-banner::after { content: " ✦ "; color: var(--lav); }
+html[data-theme="nuevo"] .season-banner::before,
+html[data-theme="nuevo"] .season-banner::after { content: " 🎆 "; }
 
 /* Navidad: bordes nevados, luces enrolladas y copos cayendo. */
-body[data-season="navidad"] .how,
-body[data-season="navidad"] section.panel,
-body[data-season="navidad"] .btn,
-body[data-season="navidad"] .chip,
-body[data-season="navidad"] input {
+html[data-theme="navidad"] .how,
+html[data-theme="navidad"] section.panel,
+html[data-theme="navidad"] .btn,
+html[data-theme="navidad"] .chip,
+html[data-theme="navidad"] input {
   border-color: rgba(240, 248, 255, .55);
   box-shadow: 0 -3px 0 0 rgba(255,255,255,.85) inset,
               0 2px 10px rgba(190, 225, 255, .18);
 }
-body[data-season="navidad"] .how,
-body[data-season="navidad"] section.panel { position: relative; }
-body[data-season="navidad"] .how::before,
-body[data-season="navidad"] section.panel::before {
+html[data-theme="navidad"] .how,
+html[data-theme="navidad"] section.panel { position: relative; }
+html[data-theme="navidad"] .how::before,
+html[data-theme="navidad"] section.panel::before {
   content: ""; position: absolute; left: 14px; right: 14px; top: -7px; height: 12px;
   background:
     radial-gradient(circle 5px at 10px 6px, #ffd166 98%, transparent),
@@ -441,7 +399,7 @@ body[data-season="navidad"] section.panel::before {
 
 /* ---------- Pestañas: Inicio · Guía · Jugar · Configuración ----------
    Barra inferior fija acorde al estilo original; usa las mismas
-   variables, así la apariencia de temporada la tiñe como capa. */
+   variables, así cada apariencia la tiñe. */
 .wrap { padding-bottom: 118px; }
 .tab-bar {
   position: sticky; top: 0; z-index: 45; margin: 14px 0; border-radius: 16px;
@@ -458,7 +416,7 @@ body[data-season="navidad"] section.panel::before {
 }
 .tab-btn.active { background: var(--card-2); color: var(--pink); box-shadow: inset 0 0 0 1px var(--line); }
 .tab-btn:disabled { opacity: .38; cursor: not-allowed; }
-body[data-season="navidad"] .tab-bar {
+html[data-theme="navidad"] .tab-bar {
   border-top-color: rgba(240, 248, 255, .55);
   box-shadow: 0 -3px 0 0 rgba(255,255,255,.85) inset,
               0 -2px 10px rgba(190, 225, 255, .18);
@@ -473,7 +431,7 @@ body[data-season="navidad"] .tab-bar {
 
 .guide-overlay{position:fixed;inset:0;background:rgba(10,8,20,.72);display:flex;align-items:center;justify-content:center;padding:18px;z-index:60}
 .guide-overlay.hidden{display:none}
-.guide-card{background:#1e1832;border:1px solid var(--pink);border-radius:22px;padding:20px;max-height:86vh;overflow:auto;box-shadow:0 0 24px rgba(240,86,143,.35)}
+.guide-card{background:var(--card);color:var(--ink);border:1px solid var(--pink);border-radius:22px;padding:20px;max-height:86vh;overflow:auto;box-shadow:0 0 24px rgba(240,86,143,.35)}
 
 .tab-bar{position:sticky}
 .tab-cat{position:absolute;top:-24px;left:46%;font-size:22px;animation:catstep .45s ease-in-out infinite alternate;pointer-events:none;z-index:46}
@@ -498,7 +456,7 @@ body[data-season="navidad"] .tab-bar {
 .envelope-card.open .wax-seal{opacity:0;transform:translateX(-50%) scale(1.4)}
 .envelope-text{font-size:1.1rem;font-weight:700;line-height:1.5}
 
-.history-card{position:relative;max-width:360px;width:100%;max-height:80vh;overflow:auto;border-radius:24px;background:#241d3d;color:#fff;padding:22px;box-shadow:0 18px 44px rgba(0,0,0,.45)}
+.history-card{position:relative;max-width:360px;width:100%;max-height:80vh;overflow:auto;border-radius:24px;background:var(--card);color:var(--ink);border:1px solid var(--line);padding:22px;box-shadow:0 18px 44px rgba(0,0,0,.45)}
 .history-close{position:absolute;top:10px;right:12px;width:36px;height:36px;border:0;border-radius:50%;background:#f0568f;color:#fff;font-size:18px;cursor:pointer}
 
 .envelope-sheet{background:#fff8e7;border-radius:14px;padding:22px 18px;margin:14px 4px;box-shadow:0 8px 22px rgba(0,0,0,.28);transform:translateY(46px);opacity:0;transition:transform .8s ease .25s,opacity .8s ease .25s}
@@ -519,20 +477,13 @@ body[data-season="navidad"] .tab-bar {
 .cfg-icon{width:34px;height:28px;flex:0 0 auto}
 
 /* Botones por apariencia (debug143s): cada modo tiñe primario,
-   fantasma, pestaña activa y opción marcada; la temporada manda
-   encima con sus acentos, sin perder contraste del texto. */
+   fantasma, pestaña activa y opción marcada; las de temporada tiñen con sus acentos, sin perder contraste. */
 :root{--btn-a:#6f5cc0;--btn-b:#f0568f;--btn-ink:#fff;--btn-ghost:var(--card-2);--btn-line:var(--line);--btn-wa:#1faa55}
-body[data-theme="claro"]{--btn-a:#6f5cc0;--btn-b:#d63a72;--btn-ink:#fff;--btn-ghost:#ffffff;--btn-line:#d9c8f0;--btn-wa:#178a46}
-body[data-theme="oscuro"]{--btn-a:#4c3f8f;--btn-b:#c94a7c;--btn-ink:#fff;--btn-ghost:#1a1a1d;--btn-line:#34343f;--btn-wa:#177a3f}
-body[data-season="navidad"]{--btn-a:#2f7d4f;--btn-b:#d63a3f}
-body[data-season="fin"]{--btn-a:#96700a;--btn-b:#c98a12;--btn-ink:#fff8e7}
-body[data-season="nuevo"]{--btn-a:#3d6bd8;--btn-b:#d9a441;--btn-ink:#101a33}
-body[data-theme="claro"][data-season="navidad"]{--btn-a:#256b42;--btn-b:#c22f34;--btn-ghost:#ffffff;--btn-line:#bcd8c2}
-body[data-theme="claro"][data-season="fin"]{--btn-a:#8a6508;--btn-b:#b57f0e;--btn-ink:#fff;--btn-ghost:#fffdf6;--btn-line:#e0cd96}
-body[data-theme="claro"][data-season="nuevo"]{--btn-a:#2f56b5;--btn-b:#c9922e;--btn-ink:#fff;--btn-ghost:#ffffff;--btn-line:#b9cdf0}
-body[data-theme="oscuro"][data-season="navidad"]{--btn-a:#33573f;--btn-b:#a63f43;--btn-ghost:#121214;--btn-line:#2c3830}
-body[data-theme="oscuro"][data-season="fin"]{--btn-a:#70561d;--btn-b:#9a742c;--btn-ink:#fff8e7;--btn-ghost:#121214;--btn-line:#38301f}
-body[data-theme="oscuro"][data-season="nuevo"]{--btn-a:#2f4a82;--btn-b:#a8874f;--btn-ink:#0d1424;--btn-ghost:#121214;--btn-line:#2a3444}
+html[data-theme="claro"]{--btn-a:#6f5cc0;--btn-b:#d63a72;--btn-ink:#fff;--btn-ghost:#ffffff;--btn-line:#d9c8f0;--btn-wa:#178a46}
+html[data-theme="oscuro"]{--btn-a:#4c3f8f;--btn-b:#c94a7c;--btn-ink:#fff;--btn-ghost:#1a1a1d;--btn-line:#34343f;--btn-wa:#177a3f}
+html[data-theme="navidad"]{--btn-a:#2f7d4f;--btn-b:#d63a3f}
+html[data-theme="fin"]{--btn-a:#96700a;--btn-b:#c98a12;--btn-ink:#fff8e7}
+html[data-theme="nuevo"]{--btn-a:#3d6bd8;--btn-b:#d9a441;--btn-ink:#101a33}
 .btn{background:linear-gradient(120deg,var(--btn-a),var(--btn-b));color:var(--btn-ink)}
 .btn.ghost{background:var(--btn-ghost);border-color:var(--btn-line);color:var(--ink)}
 .btn.wa{background:var(--btn-wa);color:#fff}
@@ -540,4 +491,4 @@ body[data-theme="oscuro"][data-season="nuevo"]{--btn-a:#2f4a82;--btn-b:#a8874f;-
 .opt[aria-pressed="true"],.opt.depends[aria-pressed="true"]{background:var(--pink-deep);border-color:var(--violet)}
 .cfg-back{color:var(--pink)}
 .history-close{background:var(--pink);color:#fff}
-body[data-theme="claro"] .cfg-row{border-bottom-color:rgba(42,33,64,.1)}
+html[data-theme="claro"] .cfg-row{border-bottom-color:rgba(42,33,64,.1)}

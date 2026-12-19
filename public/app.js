@@ -2,21 +2,120 @@ function keepAlivePing(){fetch("/api/health").catch(function(){});}
 setInterval(keepAlivePing,10*60*1000);
 document.addEventListener("visibilitychange",function(){if(!document.hidden)keepAlivePing();});
 "use strict";
-/* Apariencia elegida: clasico (original), claro, oscuro o
-   sistema (sigue al teléfono). Persistente local; la temporada
-   se aplica como capa encima vía data-season. */
+/* Apariencia elegida: clasico (original), claro, oscuro,
+   sistema (sigue al teléfono) y las de temporada navidad, fin
+   y nuevo como apariencias independientes elegibles. Ya no se
+   aplican por fecha ni como capa sobre las demás.
+   Persistente local en cq-appearance. */
+var SEASON_TEXT = {
+  navidad: "¡Feliz Navidad, en pareja!",
+  fin: "Fin de año, en pareja",
+  nuevo: "¡Feliz Año Nuevo, en pareja!"
+};
+var THEME_COLORS = {
+  clasico: "#120e1f", claro: "#f6f2fb", oscuro: "#09090e",
+  navidad: "#0d1a14", fin: "#171208", nuevo: "#0a1226"
+};
+var snowState = null;
+function stopSnow() {
+  if (!snowState) return;
+  snowState.running = false;
+  if (snowState.canvas.parentNode) snowState.canvas.parentNode.removeChild(snowState.canvas);
+  snowState = null;
+}
+/* Copos de nieve cayendo (solo apariencia Navidad): lienzo
+   ligero, pausa si la pestaña se oculta. */
+function startSnow() {
+  if (snowState) return;
+  var canvas = document.createElement("canvas");
+  canvas.className = "snow-canvas";
+  document.body.appendChild(canvas);
+  var ctx = canvas.getContext("2d");
+  var flakes = [];
+  function resize() {
+    canvas.width = window.innerWidth;
+    canvas.height = window.innerHeight;
+  }
+  resize();
+  window.addEventListener("resize", resize);
+  for (var i = 0; i < 70; i++) {
+    flakes.push({
+      x: Math.random(), y: Math.random(),
+      r: 1 + Math.random() * 2.6,
+      speed: .0006 + Math.random() * .0014,
+      sway: Math.random() * Math.PI * 2
+    });
+  }
+  snowState = { canvas: canvas, flakes: flakes, running: !document.hidden };
+  if (snowState.running) startSnowTick(ctx, canvas);
+}
+document.addEventListener("visibilitychange", function () {
+  if (!snowState) return;
+  var was = snowState.running;
+  snowState.running = !document.hidden;
+  if (snowState.running && !was) startSnowResume();
+});
+function startSnowResume() {
+  var canvas = snowState.canvas;
+  var ctx = canvas.getContext("2d");
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  startSnowTick(ctx, canvas);
+}
+function startSnowTick(ctx, canvas) {
+  if (!snowState || !snowState.running) return;
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  ctx.fillStyle = "rgba(255,255,255,.85)";
+  snowState.flakes.forEach(function (f) {
+    f.y += f.speed;
+    f.sway += .01;
+    if (f.y > 1.02) { f.y = -.02; f.x = Math.random(); }
+    var x = (f.x + Math.sin(f.sway) * .008) * canvas.width;
+    ctx.beginPath();
+    ctx.arc(x, f.y * canvas.height, f.r, 0, Math.PI * 2);
+    ctx.fill();
+  });
+  requestAnimationFrame(function () { startSnowTick(ctx, canvas); });
+}
 function applyAppearance(choice) {
-  if (["clasico","claro","oscuro","sistema"].indexOf(choice) < 0) choice = "clasico";
+  var valid = ["clasico", "claro", "oscuro", "sistema", "navidad", "fin", "nuevo"];
+  if (valid.indexOf(choice) < 0) choice = "clasico";
   var resolved = choice;
   if (choice === "sistema") {
     resolved = (window.matchMedia && window.matchMedia("(prefers-color-scheme: light)").matches) ? "claro" : "oscuro";
   }
-  document.body.setAttribute("data-theme", resolved);
-  document.body.setAttribute("data-theme-choice", choice);
+  document.documentElement.setAttribute("data-theme", resolved);
+  document.documentElement.setAttribute("data-theme-choice", choice);
+  if (document.body) {
+    document.body.setAttribute("data-theme", resolved);
+    document.body.removeAttribute("data-season");
+  }
+  var meta = document.querySelector('meta[name="theme-color"]');
+  if (meta) meta.setAttribute("content", THEME_COLORS[resolved] || THEME_COLORS.clasico);
+  var scheme = document.querySelector('meta[name="color-scheme"]');
+  if (scheme) scheme.setAttribute("content", resolved === "claro" ? "light" : "dark");
   document.querySelectorAll('input[name="appearance"]').forEach(function (r) {
     r.checked = (r.value === choice);
   });
   try { localStorage.setItem("cq-appearance", choice); } catch (e) {}
+  /* Cartel y nieve solo si se eligió una apariencia de temporada. */
+  var banner = document.querySelector(".season-banner");
+  if (SEASON_TEXT[resolved]) {
+    if (!banner) {
+      banner = document.createElement("p");
+      banner.className = "season-banner";
+      var wrap = document.querySelector(".wrap");
+      if (wrap) wrap.insertBefore(banner, wrap.firstChild);
+    }
+    if (banner) banner.textContent = SEASON_TEXT[resolved];
+  } else if (banner && banner.parentNode) {
+    banner.parentNode.removeChild(banner);
+  }
+  if (resolved === "navidad") startSnow(); else stopSnow();
+}
+function chosenSeason() {
+  var choice = "clasico";
+  try { choice = localStorage.getItem("cq-appearance") || "clasico"; } catch (e) {}
+  return SEASON_TEXT[choice] ? choice : null;
 }
 (function () {
   var saved = "clasico";
@@ -40,89 +139,6 @@ function applyAppearance(choice) {
 var serverOffsetMs = 0;
 function serverNowMs() { return Date.now() + serverOffsetMs; }
 
-      /* Apariencia temporal de temporada (hora de Cuba, UTC-4):
-         Navidad 14–25 dic 2026, Fin de año 26–31 dic 2026 hasta
-         las 23:59:49, Año Nuevo desde el 31 dic 23:59:50 hasta
-         el 2 ene 2027. Fuera de plazo, apariencia normal. */
-      function currentSeason() {
-        var cuba = new Date(serverNowMs() - 4 * 3600 * 1000);
-        var t = Date.UTC(cuba.getUTCFullYear(), cuba.getUTCMonth(),
-          cuba.getUTCDate(), cuba.getUTCHours(), cuba.getUTCMinutes(),
-          cuba.getUTCSeconds());
-        var navidad = Date.UTC(2026, 11, 14), fin = Date.UTC(2026, 11, 26);
-        var nuevo = Date.UTC(2026, 11, 31, 23, 59, 50);
-        var vuelta = Date.UTC(2027, 0, 3);
-        if (t >= navidad && t < fin) return "navidad";
-        if (t >= fin && t < nuevo) return "fin";
-        if (t >= nuevo && t < vuelta) return "nuevo";
-        return null;
-      }
-      var SEASON_TEXT = {
-        navidad: "¡Feliz Navidad, en pareja!",
-        fin: "Fin de año, en pareja",
-        nuevo: "¡Feliz Año Nuevo, en pareja!"
-      };
-
-      /* Copos de nieve cayendo (solo Navidad): lienzo ligero,
-         sin tocar los botones, pausa si la pestaña se oculta. */
-      function startSnow() {
-        var canvas = document.createElement("canvas");
-        canvas.className = "snow-canvas";
-        document.body.appendChild(canvas);
-        var ctx = canvas.getContext("2d");
-        var flakes = [];
-        function resize() {
-          canvas.width = window.innerWidth;
-          canvas.height = window.innerHeight;
-        }
-        resize();
-        window.addEventListener("resize", resize);
-        for (var i = 0; i < 70; i++) {
-          flakes.push({
-            x: Math.random(), y: Math.random(),
-            r: 1 + Math.random() * 2.6,
-            speed: .0006 + Math.random() * .0014,
-            sway: Math.random() * Math.PI * 2
-          });
-        }
-        var running = true;
-        document.addEventListener("visibilitychange", function () {
-          running = !document.hidden;
-          if (running) requestAnimationFrame(tick);
-        });
-        function tick() {
-          if (!running) return;
-          ctx.clearRect(0, 0, canvas.width, canvas.height);
-          ctx.fillStyle = "rgba(255,255,255,.85)";
-          flakes.forEach(function (f) {
-            f.y += f.speed;
-            f.sway += .01;
-            if (f.y > 1.02) { f.y = -.02; f.x = Math.random(); }
-            var x = (f.x + Math.sin(f.sway) * .008) * canvas.width;
-            ctx.beginPath();
-            ctx.arc(x, f.y * canvas.height, f.r, 0, Math.PI * 2);
-            ctx.fill();
-          });
-          requestAnimationFrame(tick);
-        }
-        requestAnimationFrame(tick);
-      }
-      function applySeason() {
-        var season = currentSeason();
-        if (!season) return;
-        document.body.setAttribute("data-season", season);
-        var banner = document.createElement("p");
-        banner.className = "season-banner";
-        banner.textContent = SEASON_TEXT[season];
-        var wrap = document.querySelector(".wrap");
-        if (wrap) wrap.insertBefore(banner, wrap.firstChild);
-      }
-      applySeason();
-      var infoBtn = document.getElementById("infoBtn");
-      if (infoBtn) infoBtn.addEventListener("click", function () {
-        if (window.EnPareja && window.EnPareja.showInfo) window.EnPareja.showInfo();
-      });
-      if (currentSeason() === "navidad") startSnow();
 var DEPENDS = 16;
 var CUSTOM = 32;
 var state = {
@@ -1185,7 +1201,7 @@ function drawScoreImage(x, cmp) {
   x.fillText(cmp.none + " sin coincidencia", 540, 1040);
   x.fillStyle = "#8d81b3";
   x.font = "600 40px 'Nunito', sans-serif";
-  var season = currentSeason();
+  var season = chosenSeason();
         x.fillText(season ? SEASON_TEXT[season] : "Un cuestionario nuevo cada día", 540, 1220);
 }
 function scoreImageDataUrl() {
