@@ -313,15 +313,51 @@ function goToName(msgSetter) {
   document.getElementById("nameInput").focus();
 }
 
+/* Menús de Dinámicas (debug143z3): cuestionario diario,
+   gratitud y cupones como filas de acceso estilo Configuración,
+   cada uno con su vista y ‹ Dinámicas para volver. */
+function updateQuizMenuStatus() {
+  var el = document.getElementById("dynQuizMenuStatus"); if (!el) return;
+  var t = document.getElementById("quizThemeName");
+  var q = document.getElementById("quizStatus");
+  var theme = t ? t.textContent.trim() : "";
+  el.textContent = (theme && theme !== "…" ? theme + " · " : "") +
+    (q ? q.textContent : "");
+}
+function setQuizStatus(text) {
+  var q = document.getElementById("quizStatus");
+  if (q) q.textContent = text;
+  updateQuizMenuStatus();
+}
+function openDynView(name) {
+  document.getElementById("dynMenu").classList.add("hidden");
+  document.querySelectorAll(".dyn-view").forEach(function (v) { v.classList.add("hidden"); });
+  var v = document.getElementById("dynView-" + name);
+  if (v) v.classList.remove("hidden");
+}
+function closeDynViews() {
+  document.querySelectorAll(".dyn-view").forEach(function (v) { v.classList.add("hidden"); });
+  document.getElementById("dynMenu").classList.remove("hidden");
+}
+
 function show(id) {
   ["roomScreen", "quizScreen", "waitScreen", "resultsSection"].forEach(function (s) {
     document.getElementById(s).classList.toggle("hidden", s !== id);
   });
   if (id === "roomScreen") {
-    // Fuera de partida: pestañas libres y de vuelta a Inicio.
+    // Fuera de partida: Dinámicas vuelve a sus menús, pestañas
+    // libres y de vuelta a Inicio.
+    closeDynViews();
     setTabsLocked(false);
     activateTab("inicio");
+    refreshLinkUI();
   } else if (id) {
+    // En partida la vista del cuestionario se abre sola, también
+    // al retomar la sala al abrir la app.
+    openDynView("cuestionario");
+    setQuizStatus(id === "quizScreen" ? "Respondiendo"
+      : id === "waitScreen" ? "Esperando a tu pareja"
+      : "Comparativa lista");
     // En partida (compartir, responder, esperar, comparativa):
     // pestaña Dinámicas y resto bloqueado; de la comparativa solo
     // se sale con Terminar, como siempre.
@@ -667,6 +703,7 @@ async function loadToday() {
   state.questions = t.questions;
   document.getElementById("themeName").textContent = t.themeName;
   document.getElementById("quizThemeName").textContent = t.themeName;
+  updateQuizMenuStatus();
   return t;
 }
 loadToday().catch(function (e) {
@@ -677,6 +714,7 @@ loadToday().catch(function (e) {
     noThemeToday = true;
     document.getElementById("themeName").textContent = "Próximo tema a medianoche";
     document.getElementById("quizThemeName").textContent = "Próximo tema a medianoche";
+    updateQuizMenuStatus();
     document.getElementById("roomMsg").textContent = e.message;
     document.getElementById("roomMsg").className = "msg";
     // La tarjeta cubre la página hasta medianoche, salvo que haya
@@ -827,6 +865,7 @@ async function loadRoomQuestions() {
   saveRoomLocal({ date: r.date, themeIndex: r.themeIndex });
   document.getElementById("themeName").textContent = r.themeName;
   document.getElementById("quizThemeName").textContent = r.themeName;
+  updateQuizMenuStatus();
   return r;
 }
 
@@ -1659,19 +1698,18 @@ function refreshLinkUI() {
   document.getElementById("linkStatus").textContent = linked
     ? "Vinculado con tu pareja."
     : "Vincula este teléfono con el de tu pareja una sola vez y la sala de cada día se abrirá sola, sin teclear códigos.";
-  var quizStatus = document.getElementById("quizStatus");
   if (!linked) {
     playBtn.disabled = true;
     playNote.textContent = "Vincula los dispositivos en Configuración para poder responder el cuestionario.";
-    if (quizStatus) quizStatus.textContent = "Sin vincular";
+    setQuizStatus("Sin vincular");
   } else if (doneTodayLocal()) {
     playBtn.disabled = true;
     playNote.textContent = "Ya respondieron el cuestionario de hoy.";
-    if (quizStatus) quizStatus.textContent = "Completado hoy";
+    setQuizStatus("Completado hoy");
   } else {
     playBtn.disabled = false;
     playNote.textContent = "";
-    if (quizStatus) quizStatus.textContent = "Pendiente de responder";
+    setQuizStatus("Pendiente de responder");
   }
   var pc = document.getElementById("playCountdown");
   if (pc) pc.classList.toggle("hidden", !(linked && doneTodayLocal()));
@@ -2159,7 +2197,7 @@ function weeklyExpiryText() {
   return "Caduca el domingo " + end.getUTCDate() + " de " + months[end.getUTCMonth()];
 }
 function renderWeekly() {
-  var score = document.getElementById("couponScore"); if (!score) return;
+  if (!document.getElementById("weeklyPanel")) return;
   var hist = weeklyLoad("cq-gratitude-history", []);
   var line = document.getElementById("gratitudeLine");
   var thisWeek = hist.filter(function (h) { return h.week === weekId(); })[0];
@@ -2178,9 +2216,6 @@ function renderWeekly() {
     ? "Para ti: " + partner.coupon.t + " (" + partner.coupon.p + " pts)"
     : "El cupón de tu pareja llegará al abrir su app.";
   var myRed = weeklyLoad("cq-my-redeemed", {}), theirRed = weeklyLoad("cq-partner-redeemed", {});
-  var myPts = Object.values(myRed).reduce(function (a, b) { return a + b; }, 0);
-  var theirPts = Object.values(theirRed).reduce(function (a, b) { return a + b; }, 0);
-  score.textContent = "Tú " + myPts + " · Tu pareja " + theirPts + " · Juntos " + (myPts + theirPts);
   var btn = document.getElementById("couponRedeemBtn");
   if (btn) btn.disabled = !!myRed[weekId()];
   // Estados y caducidad de cada tarjeta semanal (debug143y).
@@ -2302,6 +2337,6 @@ async function initWeekly() {
 initWeekly();
 
 document.querySelectorAll("[data-cfg-open]").forEach(function(b){b.addEventListener("click",function(){document.getElementById("cfgMenu").classList.add("hidden");document.querySelectorAll(".cfg-view").forEach(function(v){v.classList.add("hidden");});document.getElementById("cfgView-"+b.dataset.cfgOpen).classList.remove("hidden");});});
-document.querySelectorAll("[data-dyn-open]").forEach(function(b){b.addEventListener("click",function(){document.getElementById("dynMenu").classList.add("hidden");document.querySelectorAll(".dyn-view").forEach(function(v){v.classList.add("hidden");});document.getElementById("dynView-"+b.dataset.dynOpen).classList.remove("hidden");});});
-document.querySelectorAll("[data-dyn-back]").forEach(function(b){b.addEventListener("click",function(){document.querySelectorAll(".dyn-view").forEach(function(v){v.classList.add("hidden");});document.getElementById("dynMenu").classList.remove("hidden");renderWeekly();});});
+document.querySelectorAll("[data-dyn-open]").forEach(function(b){b.addEventListener("click",function(){openDynView(b.dataset.dynOpen);});});
+document.querySelectorAll("[data-dyn-back]").forEach(function(b){b.addEventListener("click",function(){closeDynViews();renderWeekly();var inGame=["quizScreen","waitScreen","resultsSection"].some(function(id){return !document.getElementById(id).classList.contains("hidden");});if(!inGame)refreshLinkUI();});});
 document.querySelectorAll("[data-cfg-back]").forEach(function(b){b.addEventListener("click",function(){document.querySelectorAll(".cfg-view").forEach(function(v){v.classList.add("hidden");});document.getElementById("cfgMenu").classList.remove("hidden");});});

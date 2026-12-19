@@ -9,8 +9,8 @@
     <link rel="apple-touch-icon" href="icon-192.png" />
     <link rel="manifest" href="manifest.json" />
     <title>Cuestionario en pareja · Sala sincronizada</title>
-    <script src="appearance-init.js?v=debug143z2"></script>
-    <link rel="stylesheet" href="app.css?v=debug143z2" />
+    <script src="appearance-init.js?v=debug143z3"></script>
+    <link rel="stylesheet" href="app.css?v=debug143z3" />
   </head>
   <body>
     <!-- Tarjeta de medianoche: solo se muestra cuando hoy no hay tema. -->
@@ -93,13 +93,33 @@
       <!-- ============ Pestaña: Dinámicas (antes Jugar; id interno intacto) ============ -->
       <div class="tab-panel hidden feed" id="tab-jugar" role="tabpanel" aria-label="Dinámicas">
       <!-- Orden por urgencia: primero lo que vence hoy (medianoche),
-           luego lo semanal. El detalle de cada tarjeta se abre aquí
-           mismo, sin salir de Dinámicas. -->
+           luego lo semanal. Cuestionario diario, Gratitud y Cupones
+           son menús de acceso estilo Configuración: fila con estado
+           y ›, vista propia con ‹ Dinámicas para volver
+           (debug143z3). -->
+      <div id="dynMenu">
       <section class="dyn-section" aria-label="Hoy">
         <div class="dyn-section-head">
           <h2>Hoy</h2>
           <span class="dyn-section-note">Vence a medianoche</span>
         </div>
+        <button class="cfg-menu-row dyn-menu-row" id="dynMenuCuestionario" data-dyn-open="cuestionario"><span class="cfg-menu-label"><svg class="cfg-icon" viewBox="0 0 48 36" aria-hidden="true"><rect x="6" y="4" width="36" height="28" rx="6" fill="#b8a7e8"/><path d="M24 27s-7-4.3-7-8.4c0-2.4 1.7-4 3.8-4 1.3 0 2.4.7 3.2 1.7.8-1 1.9-1.7 3.2-1.7 2.1 0 3.8 1.6 3.8 4C31 22.7 24 27 24 27z" fill="#f0568f"/><path d="M13 10h7M28 10h7" stroke="#7b4fd3" stroke-width="3" stroke-linecap="round"/></svg><span class="dyn-menu-text"><span class="dyn-menu-name">Cuestionario diario</span><span class="dyn-menu-status" id="dynQuizMenuStatus">Pendiente de responder</span></span></span><span class="cfg-chev">›</span></button>
+      </section>
+      <section class="dyn-section" aria-label="Esta semana">
+        <div class="dyn-section-head">
+          <h2>Esta semana</h2>
+          <span class="dyn-section-note">Vence el domingo</span>
+        </div>
+        <div class="dyn-menu-list" id="dynWeeklyMenu">
+          <button class="cfg-menu-row dyn-menu-row" id="dynMenuGratitud" data-dyn-open="gratitud"><span class="cfg-menu-label"><svg class="cfg-icon" viewBox="0 0 48 36" aria-hidden="true"><rect x="3" y="7" width="42" height="26" rx="5" fill="#b8a7e8"/><path d="M4 10l20 14L44 10" fill="none" stroke="#7b4fd3" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/><path d="M24 30s-5.5-3.4-5.5-6.6c0-1.9 1.4-3.1 3-3.1 1 0 1.9.5 2.5 1.3.6-.8 1.5-1.3 2.5-1.3 1.6 0 3 1.2 3 3.1C29.5 26.6 24 30 24 30z" fill="#f0568f"/></svg><span class="dyn-menu-text"><span class="dyn-menu-name">Caja de gratitud</span><span class="dyn-menu-status" id="dynGratitudeMenuStatus">La tuya: pendiente de enviar · La de tu pareja: pendiente</span></span></span><span class="cfg-chev">›</span></button>
+          <button class="cfg-menu-row dyn-menu-row" id="dynMenuCupones" data-dyn-open="cupones"><span class="cfg-menu-label"><svg class="cfg-icon" viewBox="0 0 48 36" aria-hidden="true"><path d="M4 10a4 4 0 0 1 4-4h32a4 4 0 0 1 4 4v5a5 5 0 0 0 0 10v1a4 4 0 0 1-4 4H8a4 4 0 0 1-4-4v-1a5 5 0 0 0 0-10z" fill="#f0568f"/><path d="M31 8v20" stroke="#fff" stroke-width="2.6" stroke-dasharray="3.4 3.4" stroke-linecap="round"/><path d="M17.5 25s-6-3.7-6-7.2c0-2 1.5-3.4 3.2-3.4 1.1 0 2.1.6 2.8 1.4.7-.8 1.7-1.4 2.8-1.4 1.7 0 3.2 1.4 3.2 3.4C23.5 21.3 17.5 25 17.5 25z" fill="#fff"/></svg><span class="dyn-menu-text"><span class="dyn-menu-name">Cupones</span><span class="dyn-menu-status" id="dynCouponMenuStatus">El tuyo: pendiente de canjear · El de tu pareja: pendiente</span></span></span><span class="cfg-chev">›</span></button>
+        </div>
+      </section>
+      </div>
+
+        <div class="dyn-view hidden" id="dynView-cuestionario">
+          <button class="cfg-back" data-dyn-back>‹ Dinámicas</button>
+          <h2 class="cfg-view-title">Cuestionario diario</h2>
       <header class="day-head feed-card feed-hero">
         <div class="day-meta">
           <span class="chip pink" id="dateChip">Hoy</span>
@@ -176,19 +196,6 @@
             <p class="finish-note">Tu resultado se queda aquí hasta que pulses Terminar.</p>
           </div>
         </section>
-      </section>
-
-      <section class="dyn-section" aria-label="Esta semana">
-        <div class="dyn-section-head">
-          <h2>Esta semana</h2>
-          <span class="dyn-section-note">Vence el domingo</span>
-        </div>
-        <!-- Gratitud y Cupones como menús de acceso, igual que
-             Configuración: fila con icono y ›, vista propia con
-             ‹ Dinámicas para volver (debug143z2). -->
-        <div id="dynMenu">
-          <button class="cfg-menu-row dyn-menu-row" id="dynMenuGratitud" data-dyn-open="gratitud"><span class="cfg-menu-label"><svg class="cfg-icon" viewBox="0 0 48 36" aria-hidden="true"><rect x="3" y="7" width="42" height="26" rx="5" fill="#b8a7e8"/><path d="M4 10l20 14L44 10" fill="none" stroke="#7b4fd3" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/><path d="M24 30s-5.5-3.4-5.5-6.6c0-1.9 1.4-3.1 3-3.1 1 0 1.9.5 2.5 1.3.6-.8 1.5-1.3 2.5-1.3 1.6 0 3 1.2 3 3.1C29.5 26.6 24 30 24 30z" fill="#f0568f"/></svg><span class="dyn-menu-text"><span class="dyn-menu-name">Caja de gratitud</span><span class="dyn-menu-status" id="dynGratitudeMenuStatus">La tuya: pendiente de enviar · La de tu pareja: pendiente</span></span></span><span class="cfg-chev">›</span></button>
-          <button class="cfg-menu-row dyn-menu-row" id="dynMenuCupones" data-dyn-open="cupones"><span class="cfg-menu-label"><svg class="cfg-icon" viewBox="0 0 48 36" aria-hidden="true"><path d="M4 10a4 4 0 0 1 4-4h32a4 4 0 0 1 4 4v5a5 5 0 0 0 0 10v1a4 4 0 0 1-4 4H8a4 4 0 0 1-4-4v-1a5 5 0 0 0 0-10z" fill="#f0568f"/><path d="M31 8v20" stroke="#fff" stroke-width="2.6" stroke-dasharray="3.4 3.4" stroke-linecap="round"/><path d="M17.5 25s-6-3.7-6-7.2c0-2 1.5-3.4 3.2-3.4 1.1 0 2.1.6 2.8 1.4.7-.8 1.7-1.4 2.8-1.4 1.7 0 3.2 1.4 3.2 3.4C23.5 21.3 17.5 25 17.5 25z" fill="#fff"/></svg><span class="dyn-menu-text"><span class="dyn-menu-name">Cupones</span><span class="dyn-menu-status" id="dynCouponMenuStatus">El tuyo: pendiente de canjear · El de tu pareja: pendiente</span></span></span><span class="cfg-chev">›</span></button>
         </div>
 
         <div class="dyn-view hidden" id="dynView-gratitud">
@@ -204,19 +211,19 @@
           <p class="dyn-expiry" id="gratitudeExpiry"></p>
           <div id="gratitudeDetail">
           <div class="gratitude-spaces">
+            <div class="gratitude-space gratitude-space-received">
+              <h3>La gratitud de tu pareja</h3>
+              <button class="heart-box" id="heartBoxBtn" aria-label="Abrir caja de gratitud"><img src="icon-192.png" alt="" /><span class="bow">🎀</span></button>
+              <p class="sub feed-mini-note">Toca el sobre para abrirla</p>
+            </div>
             <div class="gratitude-space gratitude-space-write">
               <h3>Tu gratitud</h3>
               <label class="field-label" for="gratitudeInput">Escríbele a tu pareja qué le agradeces</label>
               <textarea class="text-input" id="gratitudeInput" maxlength="500" rows="5"></textarea>
               <div class="btn-row"><button class="btn" id="gratitudeSendBtn">Enviar gratitud</button></div>
             </div>
-            <div class="gratitude-space gratitude-space-received">
-              <h3>La gratitud de tu pareja</h3>
-              <button class="heart-box" id="heartBoxBtn" aria-label="Abrir caja de gratitud"><img src="icon-192.png" alt="" /><span class="bow">🎀</span></button>
-              <p class="sub feed-mini-note">Toca el sobre para abrirla</p>
-              <div class="btn-row"><button class="btn ghost" id="gratitudeHistoryBtn">Ver gratitudes</button></div>
-            </div>
           </div>
+          <div class="btn-row gratitude-history-row"><button class="btn ghost" id="gratitudeHistoryBtn">Ver gratitudes recibidas</button></div>
           </div>
           <div class="envelope-overlay hidden" id="gratitudeHistoryOverlay">
             <div class="history-card">
@@ -257,14 +264,12 @@
           </div>
           <p class="sub feed-center">Toca la tarjeta para voltearla.</p>
           <div class="btn-row"><button class="btn ghost" id="couponRedeemBtn">Canjear mi cupón</button></div>
-          <p class="streak-big feed-score" id="couponScore"></p>
           </div>
         </section>
         </div>
-      </section>
       </div>
 
-      <!-- ============ Pestaña: Configuración ============ -->
+            <!-- ============ Pestaña: Configuración ============ -->
       <div class="tab-panel hidden" id="tab-config" role="tabpanel" aria-label="Configuración">
         <div id="cfgMenu">
           <button class="cfg-menu-row" data-cfg-open="pareja"><span class="cfg-menu-label"><svg class="cfg-icon" viewBox="0 0 48 32" aria-hidden="true"><path d="M17 28S4 19.5 4 11.8C4 7 7.4 4 11.2 4c2.4 0 4.6 1.3 5.8 3.2C18.2 5.3 20.4 4 22.8 4 26.6 4 30 7 30 11.8 30 19.5 17 28 17 28z" fill="#f0568f"/><path d="M31 28S18 19.5 18 11.8C18 7 21.4 4 25.2 4c2.4 0 4.6 1.3 5.8 3.2C32.2 5.3 34.4 4 36.8 4 40.6 4 44 7 44 11.8 44 19.5 31 28 31 28z" fill="#b8a7e8" fill-opacity=".85"/></svg>Perfil</span><span class="cfg-chev">›</span></button>
@@ -372,7 +377,7 @@
           <h2>Cómo se juega entre dos teléfonos</h2>
           <ol class="steps">
             <li><span class="step-n">1</span><p><strong>Vinculen sus dispositivos una sola vez</strong> desde Configuración: uno toca «Crear código» y el otro «Ingresar código» con ese código, antes de que caduque en 10 minutos.</p></li>
-            <li><span class="step-n">2</span><p><strong>Cada día, en la pestaña Dinámicas toquen «Responder cuestionario».</strong> La sala de hoy se abre sola en los dos teléfonos, sin teclear códigos. El tema cambia a medianoche, hora de Cuba.</p></li>
+            <li><span class="step-n">2</span><p><strong>Cada día, en la pestaña Dinámicas abran «Cuestionario diario» y toquen «Responder cuestionario».</strong> La sala de hoy se abre sola en los dos teléfonos, sin teclear códigos. El tema cambia a medianoche, hora de Cuba.</p></li>
             <li><span class="step-n">3</span><p><strong>Cada quien responde en su teléfono:</strong> 1 o 2 respuestas por pregunta, o <strong>Depende</strong>. Son 10 preguntas y el avance se guarda en el teléfono.</p></li>
             <li><span class="step-n">4</span><p><strong>La comparación aparece sola</strong> en cuanto los dos terminan. Se queda en pantalla hasta que pulsen <strong>Terminar</strong>; la sala se cierra cuando los dos lo pulsan o a los 10 minutos.</p></li>
             <li><span class="step-n">5</span><p><strong>Si ya respondieron hoy</strong>, el botón queda inhabilitado y verán la cuenta regresiva para el próximo cuestionario.</p></li>
@@ -405,6 +410,6 @@
          cargarse antes del script principal. -->
     <script src="libsodium.js"></script>
     <script src="libsodium-wrappers.js"></script>
-    <script src="app.js?v=debug143z2"></script>
+    <script src="app.js?v=debug143z3"></script>
   </body>
 </html>
