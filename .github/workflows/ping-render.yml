@@ -1,0 +1,39 @@
+name: Ping Render (debug y producción)
+
+on:
+  schedule:
+    # Cada 10 minutos (UTC). GitHub puede retrasar la ejecución unos minutos.
+    - cron: "*/10 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ping-render
+  cancel-in-progress: false
+
+jobs:
+  ping:
+    name: Ping a /api/health
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Ping producción (release)
+        run: |
+          echo "Ping producción: https://cuestionario-en-pareja-sync.onrender.com/api/health"
+          curl --fail --silent --show-error \
+            --max-time 90 \
+            --retry 2 --retry-delay 10 --retry-all-errors \
+            https://cuestionario-en-pareja-sync.onrender.com/api/health
+          echo
+
+      - name: Ping debug
+        if: always()
+        run: |
+          echo "Ping debug: https://cuestionario-en-pareja-debug.onrender.com/api/health"
+          curl --fail --silent --show-error \
+            --max-time 90 \
+            --retry 2 --retry-delay 10 --retry-all-errors \
+            https://cuestionario-en-pareja-debug.onrender.com/api/health
+          echo
