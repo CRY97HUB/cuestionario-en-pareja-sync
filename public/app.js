@@ -2,92 +2,173 @@ function keepAlivePing(){fetch("/api/health").catch(function(){});}
 setInterval(keepAlivePing,10*60*1000);
 document.addEventListener("visibilitychange",function(){if(!document.hidden)keepAlivePing();});
 "use strict";
+/* Apariencia elegida: clasico (original), claro, oscuro,
+   sistema (sigue al teléfono) y las de temporada navidad, fin
+   y nuevo como apariencias independientes elegibles. Además,
+   en sus fechas fijadas (hora de Cuba del servidor) la de
+   temporada se pone automática y manda sobre la elegida; fuera
+   de esas fechas vuelve la elegida. Persistente local en
+   cq-appearance (la elección no se sobrescribe). */
 var serverOffsetMs = 0;
+try { serverOffsetMs = Number(localStorage.getItem("cq-server-offset")) || 0; } catch (e) {}
 function serverNowMs() { return Date.now() + serverOffsetMs; }
+function autoSeasonAppearance(ms) {
+  var cuba = new Date(ms - 4 * 3600 * 1000);
+  var m = cuba.getUTCMonth() + 1, d = cuba.getUTCDate();
+  var secs = cuba.getUTCHours() * 3600 + cuba.getUTCMinutes() * 60 + cuba.getUTCSeconds();
+  if (m === 12 && d >= 14 && d <= 25) return "navidad";
+  if (m === 12 && d >= 26 && d <= 30) return "fin";
+  if (m === 12 && d === 31) return secs < 23 * 3600 + 59 * 60 + 50 ? "fin" : "nuevo";
+  if (m === 1 && d <= 2) return "nuevo";
+  return null;
+}
+var activeAutoSeason = null;
+function refreshAppearanceSeason() {
+  var auto = autoSeasonAppearance(serverNowMs());
+  if (auto === activeAutoSeason) return;
+  var cur = "clasico";
+  try { cur = localStorage.getItem("cq-appearance") || "clasico"; } catch (e) {}
+  applyAppearance(cur);
+}
+var SEASON_TEXT = {
+  navidad: "¡Feliz Navidad, en pareja!",
+  fin: "Fin de año, en pareja",
+  nuevo: "¡Feliz Año Nuevo, en pareja!"
+};
+var THEME_COLORS = {
+  clasico: "#120e1f", claro: "#f6f2fb", oscuro: "#09090e",
+  navidad: "#0d1a14", fin: "#171208", nuevo: "#0a1226"
+};
+var snowState = null;
+function stopSnow() {
+  if (!snowState) return;
+  snowState.running = false;
+  if (snowState.canvas.parentNode) snowState.canvas.parentNode.removeChild(snowState.canvas);
+  snowState = null;
+}
+/* Copos de nieve cayendo (solo apariencia Navidad): lienzo
+   ligero, pausa si la pestaña se oculta. */
+function startSnow() {
+  if (snowState) return;
+  var canvas = document.createElement("canvas");
+  canvas.className = "snow-canvas";
+  document.body.appendChild(canvas);
+  var ctx = canvas.getContext("2d");
+  var flakes = [];
+  function resize() {
+    canvas.width = window.innerWidth;
+    canvas.height = window.innerHeight;
+  }
+  resize();
+  window.addEventListener("resize", resize);
+  for (var i = 0; i < 70; i++) {
+    flakes.push({
+      x: Math.random(), y: Math.random(),
+      r: 1 + Math.random() * 2.6,
+      speed: .0006 + Math.random() * .0014,
+      sway: Math.random() * Math.PI * 2
+    });
+  }
+  snowState = { canvas: canvas, flakes: flakes, running: !document.hidden };
+  if (snowState.running) startSnowTick(ctx, canvas);
+}
+document.addEventListener("visibilitychange", function () {
+  if (!snowState) return;
+  var was = snowState.running;
+  snowState.running = !document.hidden;
+  if (snowState.running && !was) startSnowResume();
+});
+function startSnowResume() {
+  var canvas = snowState.canvas;
+  var ctx = canvas.getContext("2d");
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  startSnowTick(ctx, canvas);
+}
+function startSnowTick(ctx, canvas) {
+  if (!snowState || !snowState.running) return;
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  ctx.fillStyle = "rgba(255,255,255,.85)";
+  snowState.flakes.forEach(function (f) {
+    f.y += f.speed;
+    f.sway += .01;
+    if (f.y > 1.02) { f.y = -.02; f.x = Math.random(); }
+    var x = (f.x + Math.sin(f.sway) * .008) * canvas.width;
+    ctx.beginPath();
+    ctx.arc(x, f.y * canvas.height, f.r, 0, Math.PI * 2);
+    ctx.fill();
+  });
+  requestAnimationFrame(function () { startSnowTick(ctx, canvas); });
+}
+function applyAppearance(choice) {
+  var valid = ["clasico", "claro", "oscuro", "sistema", "navidad", "fin", "nuevo"];
+  if (valid.indexOf(choice) < 0) choice = "clasico";
+  var auto = autoSeasonAppearance(serverNowMs());
+  activeAutoSeason = auto;
+  var resolved = auto || choice;
+  if (!auto && choice === "sistema") {
+    resolved = (window.matchMedia && window.matchMedia("(prefers-color-scheme: light)").matches) ? "claro" : "oscuro";
+  }
+  document.documentElement.setAttribute("data-theme", resolved);
+  document.documentElement.setAttribute("data-theme-choice", choice);
+  if (auto) document.documentElement.setAttribute("data-theme-auto", auto);
+  else document.documentElement.removeAttribute("data-theme-auto");
+  if (document.body) {
+    document.body.setAttribute("data-theme", resolved);
+    document.body.removeAttribute("data-season");
+  }
+  var meta = document.querySelector('meta[name="theme-color"]');
+  if (meta) meta.setAttribute("content", THEME_COLORS[resolved] || THEME_COLORS.clasico);
+  var scheme = document.querySelector('meta[name="color-scheme"]');
+  if (scheme) scheme.setAttribute("content", resolved === "claro" ? "light" : "dark");
+  document.querySelectorAll('input[name="appearance"]').forEach(function (r) {
+    r.checked = (r.value === choice);
+  });
+  try { localStorage.setItem("cq-appearance", choice); } catch (e) {}
+  /* Cartel y nieve si la apariencia activa es de temporada. */
+  var banner = document.querySelector(".season-banner");
+  if (SEASON_TEXT[resolved]) {
+    if (!banner) {
+      banner = document.createElement("p");
+      banner.className = "season-banner";
+      var wrap = document.querySelector(".wrap");
+      if (wrap) wrap.insertBefore(banner, wrap.firstChild);
+    }
+    if (banner) banner.textContent = SEASON_TEXT[resolved];
+  } else if (banner && banner.parentNode) {
+    banner.parentNode.removeChild(banner);
+  }
+  if (resolved === "navidad") startSnow(); else stopSnow();
+}
+function chosenSeason() {
+  var auto = autoSeasonAppearance(serverNowMs());
+  if (auto) return auto;
+  var choice = "clasico";
+  try { choice = localStorage.getItem("cq-appearance") || "clasico"; } catch (e) {}
+  return SEASON_TEXT[choice] ? choice : null;
+}
+(function () {
+  var saved = "clasico";
+  try { saved = localStorage.getItem("cq-appearance") || "clasico"; } catch (e) {}
+  applyAppearance(saved);
+  setInterval(refreshAppearanceSeason, 15000);
+  document.addEventListener("visibilitychange", function () {
+    if (!document.hidden) refreshAppearanceSeason();
+  });
+  document.querySelectorAll('input[name="appearance"]').forEach(function (r) {
+    r.addEventListener("change", function () { applyAppearance(r.value); });
+  });
+  if (window.matchMedia) {
+    var mq = window.matchMedia("(prefers-color-scheme: light)");
+    var onSys = function () {
+      var cur = "clasico";
+      try { cur = localStorage.getItem("cq-appearance") || "clasico"; } catch (e) {}
+      if (cur === "sistema") applyAppearance("sistema");
+    };
+    if (mq.addEventListener) mq.addEventListener("change", onSys);
+    else if (mq.addListener) mq.addListener(onSys);
+  }
+})();
 
-      /* Apariencia temporal de temporada (hora de Cuba, UTC-4):
-         Navidad 14–25 dic 2026, Fin de año 26–31 dic 2026 hasta
-         las 23:59:49, Año Nuevo desde el 31 dic 23:59:50 hasta
-         el 2 ene 2027. Fuera de plazo, apariencia normal. */
-      function currentSeason() {
-        var cuba = new Date(serverNowMs() - 4 * 3600 * 1000);
-        var t = Date.UTC(cuba.getUTCFullYear(), cuba.getUTCMonth(),
-          cuba.getUTCDate(), cuba.getUTCHours(), cuba.getUTCMinutes(),
-          cuba.getUTCSeconds());
-        var navidad = Date.UTC(2026, 11, 14), fin = Date.UTC(2026, 11, 26);
-        var nuevo = Date.UTC(2026, 11, 31, 23, 59, 50);
-        var vuelta = Date.UTC(2027, 0, 3);
-        if (t >= navidad && t < fin) return "navidad";
-        if (t >= fin && t < nuevo) return "fin";
-        if (t >= nuevo && t < vuelta) return "nuevo";
-        return null;
-      }
-      var SEASON_TEXT = {
-        navidad: "¡Feliz Navidad, en pareja!",
-        fin: "Fin de año, en pareja",
-        nuevo: "¡Feliz Año Nuevo, en pareja!"
-      };
-
-      /* Copos de nieve cayendo (solo Navidad): lienzo ligero,
-         sin tocar los botones, pausa si la pestaña se oculta. */
-      function startSnow() {
-        var canvas = document.createElement("canvas");
-        canvas.className = "snow-canvas";
-        document.body.appendChild(canvas);
-        var ctx = canvas.getContext("2d");
-        var flakes = [];
-        function resize() {
-          canvas.width = window.innerWidth;
-          canvas.height = window.innerHeight;
-        }
-        resize();
-        window.addEventListener("resize", resize);
-        for (var i = 0; i < 70; i++) {
-          flakes.push({
-            x: Math.random(), y: Math.random(),
-            r: 1 + Math.random() * 2.6,
-            speed: .0006 + Math.random() * .0014,
-            sway: Math.random() * Math.PI * 2
-          });
-        }
-        var running = true;
-        document.addEventListener("visibilitychange", function () {
-          running = !document.hidden;
-          if (running) requestAnimationFrame(tick);
-        });
-        function tick() {
-          if (!running) return;
-          ctx.clearRect(0, 0, canvas.width, canvas.height);
-          ctx.fillStyle = "rgba(255,255,255,.85)";
-          flakes.forEach(function (f) {
-            f.y += f.speed;
-            f.sway += .01;
-            if (f.y > 1.02) { f.y = -.02; f.x = Math.random(); }
-            var x = (f.x + Math.sin(f.sway) * .008) * canvas.width;
-            ctx.beginPath();
-            ctx.arc(x, f.y * canvas.height, f.r, 0, Math.PI * 2);
-            ctx.fill();
-          });
-          requestAnimationFrame(tick);
-        }
-        requestAnimationFrame(tick);
-      }
-      function applySeason() {
-        var season = currentSeason();
-        if (!season) return;
-        document.body.setAttribute("data-season", season);
-        var banner = document.createElement("p");
-        banner.className = "season-banner";
-        banner.textContent = SEASON_TEXT[season];
-        var wrap = document.querySelector(".wrap");
-        if (wrap) wrap.insertBefore(banner, wrap.firstChild);
-      }
-      applySeason();
-      var infoBtn = document.getElementById("infoBtn");
-      if (infoBtn) infoBtn.addEventListener("click", function () {
-        if (window.EnPareja && window.EnPareja.showInfo) window.EnPareja.showInfo();
-      });
-      if (currentSeason() === "navidad") startSnow();
 var DEPENDS = 16;
 var CUSTOM = 32;
 var state = {
@@ -173,7 +254,7 @@ function tickCountdown() {
 tickCountdown();
 setInterval(tickCountdown, 1000);
 
-/* ---------- Pestañas: Inicio · Jugar · Configuración ---------- */
+/* ---------- Pestañas: Inicio · Dinámicas · Configuración ---------- */
 document.getElementById("guideConfigBtn").addEventListener("click", function () {
   document.getElementById("guideBox").classList.remove("hidden");
 });
@@ -232,17 +313,53 @@ function goToName(msgSetter) {
   document.getElementById("nameInput").focus();
 }
 
+/* Menús de Dinámicas (debug143z3): cuestionario diario,
+   gratitud y cupones como filas de acceso estilo Configuración,
+   cada uno con su vista y ‹ Dinámicas para volver. */
+function updateQuizMenuStatus() {
+  var el = document.getElementById("dynQuizMenuStatus"); if (!el) return;
+  var t = document.getElementById("quizThemeName");
+  var q = document.getElementById("quizStatus");
+  var theme = t ? t.textContent.trim() : "";
+  el.textContent = (theme && theme !== "…" ? theme + " · " : "") +
+    (q ? q.textContent : "");
+}
+function setQuizStatus(text) {
+  var q = document.getElementById("quizStatus");
+  if (q) q.textContent = text;
+  updateQuizMenuStatus();
+}
+function openDynView(name) {
+  document.getElementById("dynMenu").classList.add("hidden");
+  document.querySelectorAll(".dyn-view").forEach(function (v) { v.classList.add("hidden"); });
+  var v = document.getElementById("dynView-" + name);
+  if (v) v.classList.remove("hidden");
+}
+function closeDynViews() {
+  document.querySelectorAll(".dyn-view").forEach(function (v) { v.classList.add("hidden"); });
+  document.getElementById("dynMenu").classList.remove("hidden");
+}
+
 function show(id) {
   ["roomScreen", "quizScreen", "waitScreen", "resultsSection"].forEach(function (s) {
     document.getElementById(s).classList.toggle("hidden", s !== id);
   });
   if (id === "roomScreen") {
-    // Fuera de partida: pestañas libres y de vuelta a Inicio.
+    // Fuera de partida: Dinámicas vuelve a sus menús, pestañas
+    // libres y de vuelta a Inicio.
+    closeDynViews();
     setTabsLocked(false);
     activateTab("inicio");
+    refreshLinkUI();
   } else if (id) {
+    // En partida la vista del cuestionario se abre sola, también
+    // al retomar la sala al abrir la app.
+    openDynView("cuestionario");
+    setQuizStatus(id === "quizScreen" ? "Respondiendo"
+      : id === "waitScreen" ? "Esperando a tu pareja"
+      : "Comparativa lista");
     // En partida (compartir, responder, esperar, comparativa):
-    // pestaña Jugar y resto bloqueado; de la comparativa solo
+    // pestaña Dinámicas y resto bloqueado; de la comparativa solo
     // se sale con Terminar, como siempre.
     activateTab("jugar");
     setTabsLocked(false); // 1.4.2: pestañas libres en partida
@@ -258,7 +375,11 @@ async function api(path, opts) {
     throw new Error("No se pudo conectar con el servidor. Revisa tu conexión y vuelve a intentarlo.");
   }
   const data = await res.json().catch(function () { return {}; });
-  if (data && data.serverNow) serverOffsetMs = data.serverNow - Date.now();
+  if (data && data.serverNow) {
+    serverOffsetMs = data.serverNow - Date.now();
+    try { localStorage.setItem("cq-server-offset", String(serverOffsetMs)); } catch (e) {}
+    refreshAppearanceSeason();
+  }
   if (!res.ok) throw new Error(data.error || "El servidor devolvió un error. Vuelve a intentarlo.");
   return data;
 }
@@ -581,6 +702,8 @@ async function loadToday() {
   state.themeName = t.themeName;
   state.questions = t.questions;
   document.getElementById("themeName").textContent = t.themeName;
+  document.getElementById("quizThemeName").textContent = t.themeName;
+  updateQuizMenuStatus();
   return t;
 }
 loadToday().catch(function (e) {
@@ -590,6 +713,8 @@ loadToday().catch(function (e) {
   if (e.message.indexOf("Hoy no hay cuestionario") === 0) {
     noThemeToday = true;
     document.getElementById("themeName").textContent = "Próximo tema a medianoche";
+    document.getElementById("quizThemeName").textContent = "Próximo tema a medianoche";
+    updateQuizMenuStatus();
     document.getElementById("roomMsg").textContent = e.message;
     document.getElementById("roomMsg").className = "msg";
     // La tarjeta cubre la página hasta medianoche, salvo que haya
@@ -680,7 +805,7 @@ async function resumeSession() {
     // «Restaurar sala», si quiere.
     var rm = document.getElementById("roomMsg");
     if (rm) {
-      rm.textContent = "Tu sala de hoy no está en el servidor (pudo reiniciarse). Toca «Responder cuestionario» en la pestaña Jugar para abrirla de nuevo.";
+      rm.textContent = "Tu sala de hoy no está en el servidor (pudo reiniciarse). Toca «Responder cuestionario» en la pestaña Dinámicas para abrirla de nuevo.";
       rm.className = "msg";
     }
     // La sala guardada ya no existe: si hoy tampoco hay tema,
@@ -739,6 +864,8 @@ async function loadRoomQuestions() {
   state.questions = r.questions;
   saveRoomLocal({ date: r.date, themeIndex: r.themeIndex });
   document.getElementById("themeName").textContent = r.themeName;
+  document.getElementById("quizThemeName").textContent = r.themeName;
+  updateQuizMenuStatus();
   return r;
 }
 
@@ -1150,7 +1277,7 @@ function drawScoreImage(x, cmp) {
   x.fillText(cmp.none + " sin coincidencia", 540, 1040);
   x.fillStyle = "#8d81b3";
   x.font = "600 40px 'Nunito', sans-serif";
-  var season = currentSeason();
+  var season = chosenSeason();
         x.fillText(season ? SEASON_TEXT[season] : "Un cuestionario nuevo cada día", 540, 1220);
 }
 function scoreImageDataUrl() {
@@ -1297,15 +1424,79 @@ function computeStreak(dates, todayStr) {
   }
   return streak;
 }
+/* Racha viva estilo Aural (debug143z), adaptada al
+   cuestionario: odómetro que cuenta al asomarse la tarjeta,
+   semana marcada según el historial local. Todo sale de cq-history en este teléfono
+   y del día de Cuba del servidor; nada nuevo viaja. */
+var streakOdometerArmed = null;
+function armStreakOdometer(panel, target) {
+  var el = document.getElementById("streakCount");
+  if (!el) return;
+  var reduced = false;
+  try { reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches; } catch (e) {}
+  function run() {
+    if (reduced || target <= 0) { el.textContent = String(target); return; }
+    var start = null, dur = 900;
+    function step(ts) {
+      if (!start) start = ts;
+      var p = Math.min(1, (ts - start) / dur);
+      var eased = 1 - Math.pow(1 - p, 3);
+      el.textContent = String(Math.round(target * eased));
+      if (p < 1) requestAnimationFrame(step);
+    }
+    el.textContent = "0";
+    requestAnimationFrame(step);
+  }
+  if (streakOdometerArmed) { streakOdometerArmed.disconnect(); streakOdometerArmed = null; }
+  if (!("IntersectionObserver" in window)) { run(); return; }
+  streakOdometerArmed = new IntersectionObserver(function (entries) {
+    if (entries.some(function (en) { return en.isIntersecting; })) {
+      streakOdometerArmed.disconnect(); streakOdometerArmed = null;
+      run();
+    }
+  }, { threshold: 0.35 });
+  streakOdometerArmed.observe(panel);
+}
+function renderStreakWeek(h, todayStr) {
+  var weekEl = document.getElementById("streakWeek");
+  if (!weekEl) return;
+  var byDate = {};
+  h.forEach(function (e) { byDate[e.date] = e; });
+  var today = new Date(parseInt(todayStr.slice(0, 4), 10),
+    parseInt(todayStr.slice(4, 6), 10) - 1, parseInt(todayStr.slice(6, 8), 10));
+  var monday = new Date(today);
+  monday.setDate(today.getDate() - ((today.getDay() + 6) % 7));
+  var names = ["L", "M", "X", "J", "V", "S", "D"];
+  var full = ["lunes", "martes", "miércoles", "jueves", "viernes", "sábado", "domingo"];
+  weekEl.innerHTML = "";
+  for (var i = 0; i < 7; i++) {
+    var d = new Date(monday); d.setDate(monday.getDate() + i);
+    var ds = dateStrOf(d);
+    var entry = byDate[ds];
+    var isToday = ds === todayStr;
+    var future = ds > todayStr;
+    var cell = document.createElement("div");
+    cell.className = "streak-day" + (entry ? " done" : "") + (isToday ? " today" : "") + (future ? " future" : "");
+    cell.title = full[i] + (entry ? ": jugado, " + entry.score + " de 10" : future ? ": aún no llega" : ": sin jugar");
+    cell.innerHTML = "<span class='streak-day-name'>" + names[i] + "</span>" +
+      "<span class='streak-day-dot'>" + (entry ? "✓" : d.getDate()) + "</span>";
+    weekEl.appendChild(cell);
+  }
+}
 function renderStreak() {
   var panel = document.getElementById("streakPanel");
   var h = loadHistory();
   if (!h.length) { panel.classList.add("hidden"); return; }
-  var streak = computeStreak(h.map(function (e) { return e.date; }), cubaTodayStrLocal());
+  var todayStr = cubaTodayStrLocal();
+  var streak = computeStreak(h.map(function (e) { return e.date; }), todayStr);
   var line = document.getElementById("streakLine");
-  if (streak >= 2) line.innerHTML = "<span>" + streak + " días</span> seguidos jugando";
-  else if (streak === 1) line.innerHTML = "<span>1 día</span> de racha. ¡A por el siguiente!";
-  else line.textContent = "Su historial";
+  if (streak >= 2) line.textContent = "seguidos jugando en pareja";
+  else if (streak === 1) line.textContent = "de racha. ¡A por el siguiente!";
+  else line.textContent = "Su historial en este teléfono";
+  var unit = document.getElementById("streakUnit");
+  if (unit) unit.textContent = streak === 1 ? "día" : "días";
+  renderStreakWeek(h, todayStr);
+  armStreakOdometer(panel, streak);
   var list = document.getElementById("historyList");
   list.innerHTML = "";
   h.slice(-5).reverse().forEach(function (e) {
@@ -1493,12 +1684,15 @@ function refreshLinkUI() {
   if (!linked) {
     playBtn.disabled = true;
     playNote.textContent = "Vincula los dispositivos en Configuración para poder responder el cuestionario.";
+    setQuizStatus("Sin vincular");
   } else if (doneTodayLocal()) {
     playBtn.disabled = true;
     playNote.textContent = "Ya respondieron el cuestionario de hoy.";
+    setQuizStatus("Completado hoy");
   } else {
     playBtn.disabled = false;
     playNote.textContent = "";
+    setQuizStatus("Pendiente de responder");
   }
   var pc = document.getElementById("playCountdown");
   if (pc) pc.classList.toggle("hidden", !(linked && doneTodayLocal()));
@@ -1727,9 +1921,9 @@ document.getElementById("updateBtn").addEventListener("click", function () {
 document.getElementById("infoConfigBtn").addEventListener("click", function () {
   if (window.EnPareja && window.EnPareja.showInfo) { window.EnPareja.showInfo(); return; }
   var msg = document.getElementById("infoMsg");
-  msg.textContent = "Novedades de esta debug: sin modo manual, «Responder cuestionario» en Jugar con cuenta regresiva tras responder, y notificación a medianoche."
-    + "Jugar inhabilitado tras completar, desvincular e interfaz por pestañas "
-    + "(Inicio, Guía, Jugar, Configuración). Seguridad: respuestas y nombres cifrados de "
+  msg.textContent = "Novedades de la 1.4.3: Dinámicas con caja de gratitud y cupones semanales cifrados, Inicio en tarjetas con racha viva, Configuración por menús y apariencias elegibles. "
+    + "Dinámicas inhabilitado tras completar, desvincular e interfaz por pestañas "
+    + "(Inicio, Dinámicas, Configuración). Seguridad: respuestas y nombres cifrados de "
     + "extremo a extremo con ChaCha20-Poly1305; código de sala de 8 caracteres; sin cuentas.";
   msg.className = "msg ok";
 });
@@ -1867,3 +2061,254 @@ function scheduleSpecialNotifications() {
 scheduleSpecialNotifications();
 });
 renderTogether();
+
+/* ---------- Gratitud y cupones semanales (debug 1.4.3) ----------
+ * Todo viaja cifrado E2E (ChaCha20-Poly1305, clave derivada del
+ * secreto vinculado + semana) y solo se almacena en los
+ * dispositivos. El servidor solo releva texto cifrado en un
+ * buzón temporal en memoria (máx. 7 días, borrado al recogerse).
+ * Aviso de entrega guardado localmente; reenvío automático solo
+ * si tras abrir la app no consta entrega (p. ej. reinicio del
+ * servidor). Duplicados descartados por identificador de semana. */
+var COUPONS = [
+  { t: "Un masaje de 15 minutos", p: 2 }, { t: "Prepararle su cena favorita", p: 3 },
+  { t: "Un desayuno en la cama", p: 2 }, { t: "Una carta escrita a mano", p: 1 },
+  { t: "Bailar juntos una canción", p: 1 }, { t: "Un paseo de la mano al atardecer", p: 2 },
+  { t: "Ver su película favorita juntos", p: 2 }, { t: "Un abrazo largo sin prisa", p: 1 },
+  { t: "Prepararle un café o té especial", p: 1 }, { t: "Una noche de juegos en pareja", p: 2 },
+  { t: "Cocinar juntos algo nuevo", p: 3 }, { t: "Decirle tres cosas que admiras de tu pareja", p: 1 }
+];
+function weekId() {
+  var t = cubaDateParts(), d = new Date(Date.UTC(t.y, t.m - 1, t.d));
+  var dow = (d.getUTCDay() + 6) % 7; d.setUTCDate(d.getUTCDate() - dow);
+  return d.toISOString().slice(0, 10);
+}
+function weeklyLoad(key, def) { try { return JSON.parse(localStorage.getItem(key)) || def; } catch (e) { return def; } }
+function weeklySave(key, v) { try { localStorage.setItem(key, JSON.stringify(v)); } catch (e) {} }
+function myCoupon(secret) {
+  var h = linkHash(secret, "en-pareja-cupon-" + weekId() + "-" + localStorage.getItem("cq-link-device-id"));
+  return COUPONS[h[0] % COUPONS.length];
+}
+async function weeklyBox(secret) {
+  return b64(linkHash(secret, "en-pareja-buzon").slice(0, 24)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+function weeklyKey(secret, week) { return linkHash(secret, "en-pareja-clave-semana-" + week); }
+function weeklyEncrypt(secret, obj) {
+  var nonce = sodium.randombytes_buf(12);
+  var ct = sodium.crypto_aead_chacha20poly1305_ietf_encrypt(
+    sodium.from_string(JSON.stringify(obj)), null, null, nonce, weeklyKey(secret, obj.week));
+  var packed = new Uint8Array(12 + ct.length); packed.set(nonce); packed.set(ct, 12);
+  return b64(packed);
+}
+function weeklyDecrypt(secret, cipher, week) {
+  var packed = unb64(cipher);
+  var pt = sodium.crypto_aead_chacha20poly1305_ietf_decrypt(
+    null, packed.slice(12), null, packed.slice(0, 12), weeklyKey(secret, week));
+  return JSON.parse(sodium.to_string(pt));
+}
+async function weeklySend(obj) {
+  await ensureSodium();
+  var secret = loadLinkSecret(); if (!secret) return false;
+  var box = await weeklyBox(secret);
+  var id = obj.kind + "-" + obj.week + "-" +
+    b64(linkHash(secret, "id-" + localStorage.getItem("cq-link-device-id")).slice(0, 9))
+      .replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+  var cipher = weeklyEncrypt(secret, obj); secret = null;
+  await api("/api/mailbox/" + box, { method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ id: id, cipher: cipher }) });
+  var pending = weeklyLoad("cq-weekly-pending", {});
+  pending[id] = obj; weeklySave("cq-weekly-pending", pending);
+  return true;
+}
+async function weeklySync() {
+  if (!localStorage.getItem("cq-link-secret")) return;
+  await ensureSodium();
+  var secret = loadLinkSecret(); if (!secret) return;
+  var box = await weeklyBox(secret);
+  var data = await api("/api/mailbox/" + box);
+  var delivered = weeklyLoad("cq-weekly-delivered", {});
+  (data.acks || []).forEach(function (id) { delivered[id] = true; });
+  weeklySave("cq-weekly-delivered", delivered);
+  var pending = weeklyLoad("cq-weekly-pending", {});
+  Object.keys(pending).forEach(function (id) { if (delivered[id]) delete pending[id]; });
+  weeklySave("cq-weekly-pending", pending);
+  var mine = localStorage.getItem("cq-link-device-id");
+  for (var i = 0; i < (data.items || []).length; i++) {
+    var item = data.items[i], obj = null;
+    try { obj = weeklyDecrypt(secret, item.cipher, weekId()); }
+    catch (e) {
+      var prev = new Date(Date.parse(weekId()) - 7 * 86400000).toISOString().slice(0, 10);
+      try { obj = weeklyDecrypt(secret, item.cipher, prev); } catch (e2) { continue; }
+    }
+    if (!obj || obj.from === mine) continue;
+    if (obj.kind === "gratitude") {
+      var hist = weeklyLoad("cq-gratitude-history", []);
+      if (!hist.some(function (h) { return h.week === obj.week && h.from === obj.from; })) {
+        hist.unshift({ week: obj.week, from: obj.from, text: obj.text });
+        weeklySave("cq-gratitude-history", hist.slice(0, 104));
+      }
+    } else if (obj.kind === "coupon") {
+      weeklySave("cq-partner-coupon", { week: obj.week, coupon: obj.coupon });
+    } else if (obj.kind === "redeem") {
+      var red = weeklyLoad("cq-partner-redeemed", {});
+      red[obj.week] = obj.points; weeklySave("cq-partner-redeemed", red);
+    }
+    await api("/api/mailbox/" + box + "/ack", { method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id: item.id }) });
+  }
+  secret = null;
+  // Reenvío automático solo tras reinicio del servidor y sin
+  // aviso de entrega: el arranque se detecta por health/uptime.
+  try {
+    var health = await api("/api/health");
+    var boot = String(Math.round((Date.parse(health.time) - health.uptimeSec * 1000) / 60000));
+    var lastBoot = localStorage.getItem("cq-server-boot");
+    localStorage.setItem("cq-server-boot", boot);
+    if (lastBoot && lastBoot !== boot) {
+      var pend = weeklyLoad("cq-weekly-pending", {});
+      for (var id in pend) { if (!delivered[id]) await weeklySend(pend[id]); }
+    }
+  } catch (e) {}
+  renderWeekly();
+}
+function weeklyExpiryText() {
+  var months = ["enero","febrero","marzo","abril","mayo","junio","julio",
+    "agosto","septiembre","octubre","noviembre","diciembre"];
+  var end = new Date(Date.parse(weekId()) + 6 * 86400000);
+  return "Caduca el domingo " + end.getUTCDate() + " de " + months[end.getUTCMonth()];
+}
+function renderWeekly() {
+  if (!document.getElementById("weeklyPanel")) return;
+  var hist = weeklyLoad("cq-gratitude-history", []);
+  var line = document.getElementById("gratitudeLine");
+  var thisWeek = hist.filter(function (h) { return h.week === weekId(); })[0];
+  if (line && thisWeek) line.textContent = "«" + thisWeek.text + "»";
+  var histEl = document.getElementById("gratitudeHistory");
+  if (histEl) {
+    histEl.innerHTML = "";
+    hist.slice(0, 8).forEach(function (h) {
+      var row = document.createElement("div"); row.className = "hist-row";
+      row.textContent = h.week + " · " + h.text; histEl.appendChild(row);
+    });
+  }
+  var partner = weeklyLoad("cq-partner-coupon", null);
+  var theirs = document.getElementById("couponTheirs");
+  if (theirs) theirs.textContent = partner && partner.week === weekId()
+    ? "Para ti: " + partner.coupon.t + " (" + partner.coupon.p + " pts)"
+    : "El cupón de tu pareja llegará al abrir su app.";
+  var myRed = weeklyLoad("cq-my-redeemed", {}), theirRed = weeklyLoad("cq-partner-redeemed", {});
+  var btn = document.getElementById("couponRedeemBtn");
+  if (btn) btn.disabled = !!myRed[weekId()];
+  // Estados y caducidad de cada tarjeta semanal (debug143y).
+  var pending = weeklyLoad("cq-weekly-pending", {});
+  var delivered = weeklyLoad("cq-weekly-delivered", {});
+  var sentPrefix = "gratitude-" + weekId() + "-";
+  var sentPending = Object.keys(pending).some(function (id) { return id.indexOf(sentPrefix) === 0; });
+  var sentDelivered = Object.keys(delivered).some(function (id) { return id.indexOf(sentPrefix) === 0; });
+  var gStatus = document.getElementById("gratitudeStatus");
+  if (gStatus) gStatus.textContent =
+    "La tuya: " + (sentDelivered ? "enviada y recibida por tu pareja"
+      : sentPending ? "enviada" : "pendiente de enviar") +
+    " · La de tu pareja: " + (thisWeek ? "recibida" : "pendiente");
+  var cStatus = document.getElementById("couponStatus");
+  if (cStatus) cStatus.textContent =
+    "El tuyo: " + (myRed[weekId()] ? "canjeado" : "pendiente de canjear") +
+    " · El de tu pareja: " + (theirRed[weekId()] ? "canjeado" : "pendiente");
+  var gMenuStatus = document.getElementById("dynGratitudeMenuStatus");
+  if (gMenuStatus && gStatus) gMenuStatus.textContent = gStatus.textContent;
+  var cMenuStatus = document.getElementById("dynCouponMenuStatus");
+  if (cMenuStatus && cStatus) cMenuStatus.textContent = cStatus.textContent;
+  ["gratitudeExpiry", "couponExpiry"].forEach(function (id) {
+    var el = document.getElementById(id);
+    if (el) el.textContent = weeklyExpiryText() + " a medianoche, hora de Cuba.";
+  });
+  // Orden por urgencia dentro de Esta semana: primero la fila de menú
+  // con algo pendiente de hacer en este teléfono. No se reordena
+  // mientras se escribe la gratitud, para no mover el texto.
+  var gPanel = document.getElementById("dynMenuGratitud");
+  var cPanel = document.getElementById("dynMenuCupones");
+  var gInput = document.getElementById("gratitudeInput");
+  if (gPanel && cPanel && gPanel.parentNode === cPanel.parentNode &&
+      document.activeElement !== gInput && !(gInput && gInput.value.trim())) {
+    var gUrgent = !(sentPending || sentDelivered);
+    var cUrgent = !myRed[weekId()];
+    var first = (cUrgent && !gUrgent) ? cPanel : gPanel;
+    var second = first === gPanel ? cPanel : gPanel;
+    if (first.nextElementSibling !== second) {
+      first.parentNode.insertBefore(first, second);
+    }
+  }
+}
+async function initWeekly() {
+  var panel = document.getElementById("weeklyPanel"); if (!panel) return;
+  if (window.EnPareja && EnPareja.scheduleWeeklyNotification) EnPareja.scheduleWeeklyNotification();
+  document.getElementById("heartBoxBtn").addEventListener("click", async function () {
+    this.classList.toggle("open");
+    await weeklySync().catch(function () {});
+    var hist = weeklyLoad("cq-gratitude-history", []);
+    var cur = hist.filter(function (h) { return h.week === weekId(); })[0] || hist[0];
+    document.getElementById("envelopeText").textContent = cur ? cur.text
+      : "Tu pareja aún no ha enviado la gratitud de esta semana.";
+    document.getElementById("envelopeCard").classList.remove("open");
+    document.getElementById("envelopeOverlay").classList.remove("hidden");
+  });
+  document.getElementById("envelopeCard").addEventListener("click", function () {
+    this.classList.add("open");
+  });
+  document.getElementById("envelopeCloseBtn").addEventListener("click", function (ev) {
+    ev.stopPropagation();
+    document.getElementById("envelopeOverlay").classList.add("hidden");
+    document.getElementById("envelopeCard").classList.remove("open");
+  });
+  document.getElementById("gratitudeHistoryBtn").addEventListener("click", function () {
+    renderWeekly();
+    document.getElementById("gratitudeHistoryOverlay").classList.remove("hidden");
+  });
+  document.getElementById("gratitudeHistoryClose").addEventListener("click", function () {
+    document.getElementById("gratitudeHistoryOverlay").classList.add("hidden");
+  });
+  document.getElementById("couponCard").addEventListener("click", function () {
+    this.classList.toggle("flipped");
+  });
+  document.getElementById("gratitudeSendBtn").addEventListener("click", async function () {
+    var text = document.getElementById("gratitudeInput").value.trim();
+    var msg = document.getElementById("weeklyMsg");
+    if (!text) { msg.textContent = "Escribe tu gratitud de esta semana."; return; }
+    try {
+      var ok = await weeklySend({ kind: "gratitude", week: weekId(),
+        from: localStorage.getItem("cq-link-device-id"), text: "Esta semana te agradezco por " + text });
+      msg.textContent = ok ? "Gratitud enviada cifrada." : "Vincula los dispositivos primero.";
+      if (ok) { document.getElementById("gratitudeInput").value = ""; renderWeekly(); }
+    } catch (e) { msg.textContent = "No se pudo enviar. Revisa tu conexión."; }
+  });
+  document.getElementById("couponRedeemBtn").addEventListener("click", async function () {
+    await ensureSodium();
+    var secret = loadLinkSecret(); if (!secret) return;
+    var coupon = myCoupon(secret); secret = null;
+    var red = weeklyLoad("cq-my-redeemed", {}); red[weekId()] = coupon.p;
+    weeklySave("cq-my-redeemed", red); renderWeekly();
+    weeklySend({ kind: "redeem", week: weekId(),
+      from: localStorage.getItem("cq-link-device-id"), points: coupon.p }).catch(function () {});
+  });
+  try {
+    await ensureSodium();
+    var secret = loadLinkSecret();
+    if (secret) {
+      var coupon = myCoupon(secret); secret = null;
+      document.getElementById("couponMine").textContent =
+        "Para tu pareja: " + coupon.t + " (" + coupon.p + " pts)";
+      weeklySend({ kind: "coupon", week: weekId(),
+        from: localStorage.getItem("cq-link-device-id"), coupon: coupon }).catch(function () {});
+    }
+  } catch (e) {}
+  renderWeekly();
+  weeklySync().catch(function () {});
+}
+initWeekly();
+
+document.querySelectorAll("[data-cfg-open]").forEach(function(b){b.addEventListener("click",function(){document.getElementById("cfgMenu").classList.add("hidden");document.querySelectorAll(".cfg-view").forEach(function(v){v.classList.add("hidden");});document.getElementById("cfgView-"+b.dataset.cfgOpen).classList.remove("hidden");});});
+document.querySelectorAll("[data-dyn-open]").forEach(function(b){b.addEventListener("click",function(){openDynView(b.dataset.dynOpen);});});
+document.querySelectorAll("[data-dyn-back]").forEach(function(b){b.addEventListener("click",function(){closeDynViews();renderWeekly();var inGame=["quizScreen","waitScreen","resultsSection"].some(function(id){return !document.getElementById(id).classList.contains("hidden");});if(!inGame)refreshLinkUI();});});
+document.querySelectorAll("[data-cfg-back]").forEach(function(b){b.addEventListener("click",function(){document.querySelectorAll(".cfg-view").forEach(function(v){v.classList.add("hidden");});document.getElementById("cfgMenu").classList.remove("hidden");});});

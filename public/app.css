@@ -26,14 +26,19 @@
   --warn: #ffc46b;
   --bad: #ff8f8f;
   --radius: 22px;
+  --chip-ink:#ffb9d2; --chip-line:#5c2c44;
+  --featured-a:#40202f; --featured-b:#2c2149;
+  --tag-perfect-bg:#332a58; --tag-partial-bg:#3a2f16; --tag-partial-line:#6b5518;
+  --glow-a:rgba(240,86,143,.14); --glow-b:rgba(111,92,192,.16);
+  --perfect-a:#7d6ac4; --perfect-b:#5a48a5; --perfect-ink:#ffffff; --perfect-label:#e6defc;
 }
 * { box-sizing: border-box; }
 html { scroll-behavior: smooth; background: var(--bg); min-height: 100%; }
 body {
   margin: 0; min-height: 100vh;
   background:
-    radial-gradient(720px 420px at 85% -80px, rgba(240, 86, 143, .14), transparent 60%),
-    radial-gradient(820px 520px at -10% 22%, rgba(111, 92, 192, .16), transparent 60%),
+    radial-gradient(720px 420px at 85% -80px, var(--glow-a), transparent 60%),
+    radial-gradient(820px 520px at -10% 22%, var(--glow-b), transparent 60%),
     var(--bg);
   color: var(--ink);
   font-family: "Nunito", system-ui, sans-serif;
@@ -58,7 +63,7 @@ button { cursor: pointer; }
   min-height: 36px;
 }
 .chip strong { color: var(--ink); font-variant-numeric: tabular-nums; }
-.chip.pink { background: var(--pink-deep); border-color: #5c2c44; color: #ffb9d2; }
+.chip.pink { background: var(--pink-deep); border-color: var(--chip-line); color: var(--chip-ink); }
 .day-head h1 { font-size: clamp(1.9rem, 6.4vw, 2.6rem); font-weight: 800; letter-spacing: -.01em; }
 .day-head p { color: var(--muted); margin: 10px 0 0; max-width: 34rem; }
 
@@ -154,11 +159,11 @@ input.text-input.code { text-align: center; font-size: 1.3rem; letter-spacing: .
   border: 2px solid var(--faint); display: grid; place-items: center;
   color: transparent; font-size: .95rem; line-height: 1;
 }
-.opt[aria-pressed="true"] { background: #332a58; border-color: var(--violet); }
+ .opt[aria-pressed="true"] { background: var(--tag-perfect-bg); border-color: var(--violet); }
 .opt[aria-pressed="true"] .box { background: var(--violet); border-color: var(--violet); color: #fff; }
 .opt.depends { border-style: dashed; border-color: var(--line); color: var(--lav); background: transparent; }
 .opt.depends .box { border-radius: 50%; }
-.opt.depends[aria-pressed="true"] { background: #332a58; border-color: var(--lav); border-style: solid; }
+.opt.depends[aria-pressed="true"] { background: var(--tag-perfect-bg); border-color: var(--lav); border-style: solid; }
 .opt.depends[aria-pressed="true"] .box { background: var(--lav); border-color: var(--lav); color: #241b45; }
 .qhint { min-height: 1.3em; margin: 9px 2px 0; font-size: .88rem; color: var(--warn); font-weight: 700; }
 .finish-zone { margin-top: 24px; }
@@ -181,8 +186,8 @@ input.text-input.code { text-align: center; font-size: 1.3rem; letter-spacing: .
 .score-sub { color: var(--muted); margin-top: 8px; }
 .score-tags { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin-top: 14px; }
 .tag { border-radius: 999px; padding: 7px 14px; font-size: .86rem; font-weight: 800; min-height: 36px; display: inline-flex; align-items: center; }
-.tag.perfect { background: #332a58; color: var(--lav); border: 1px solid var(--violet); }
-.tag.partial { background: #3a2f16; color: var(--warn); border: 1px solid #6b5518; }
+.tag.perfect { background: var(--tag-perfect-bg); color: var(--lav); border: 1px solid var(--violet); }
+.tag.partial { background: var(--tag-partial-bg); color: var(--warn); border: 1px solid var(--tag-partial-line); }
 .tag.none { background: var(--card-2); color: var(--muted); border: 1px solid var(--line); }
 .rcard {
   background: var(--card); border: 1px solid var(--line); border-radius: var(--radius);
@@ -190,10 +195,10 @@ input.text-input.code { text-align: center; font-size: 1.3rem; letter-spacing: .
 }
 .perfect-card {
   position: relative; overflow: hidden;
-  background: linear-gradient(130deg, #7d6ac4, #5a48a5);
+  background: linear-gradient(130deg, var(--perfect-a), var(--perfect-b)); color: var(--perfect-ink);
   border-radius: 16px; padding: 16px; margin-top: 4px;
 }
-.perfect-card .pc-label { font-size: .92rem; color: #e6defc; font-weight: 700; display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+.perfect-card .pc-label { font-size: .92rem; color: var(--perfect-label); font-weight: 700; display: flex; justify-content: space-between; align-items: center; gap: 10px; }
 .perfect-card .pc-answer { font-family: "Baloo 2", sans-serif; font-weight: 700; font-size: 1.28rem; margin-top: 5px; line-height: 1.25; }
 .perfect-card svg { position: absolute; right: -6px; bottom: -14px; opacity: .28; pointer-events: none; }
 .avatars { display: inline-flex; }
@@ -212,8 +217,8 @@ input.text-input.code { text-align: center; font-size: 1.3rem; letter-spacing: .
 .ans-row .avatar { margin-top: 2px; }
 .ans-row .avatar.partner { margin-left: 0; }
 .partial-badge {
-  display: inline-block; margin-top: 10px; background: #3a2f16; color: var(--warn);
-  border: 1px solid #6b5518; border-radius: 999px; padding: 6px 13px;
+  display: inline-block; margin-top: 10px; background: var(--tag-partial-bg); color: var(--warn);
+  border: 1px solid var(--tag-partial-line); border-radius: 999px; padding: 6px 13px;
   font-size: .85rem; font-weight: 800;
 }
 .shared-note { color: var(--warn); font-weight: 700; font-size: .92rem; margin-top: 8px; }
@@ -221,12 +226,12 @@ footer { margin-top: 40px; text-align: center; color: var(--faint); font-size: .
 
 /* ---------- Fase 3: aviso, destacada, racha e historial ---------- */
 .finish-banner {
-  background: var(--pink-deep); border: 1px solid #5c2c44; color: #ffb9d2;
+  background: var(--pink-deep); border: 1px solid var(--chip-line); color: var(--chip-ink);
   border-radius: 16px; padding: 14px 16px; margin-top: 26px;
   font-weight: 800; text-align: center;
 }
 .featured-card {
-  background: linear-gradient(130deg, #40202f, #2c2149);
+  background: linear-gradient(130deg, var(--featured-a), var(--featured-b));
   border: 1px solid var(--pink); border-radius: var(--radius);
   padding: 18px; margin-top: 16px;
 }
@@ -272,52 +277,100 @@ footer { margin-top: 40px; text-align: center; color: var(--faint); font-size: .
 .panel-flush { margin-top: 0; }
 .panel-results { margin-top: 26px; }
 
-/* ---------- Apariencia temporal de temporada (1.3.1) ----------
-   Navidad 14–25 dic 2026 · Fin de año 26–31 dic 2026 ·
-   Año Nuevo 31 dic 23:59:50 – 2 ene 2027 (hora de Cuba).
-   La página pone data-season en <body>; fuera de plazo, normal. */
-body[data-season="navidad"] {
+/* ---------- Apariencia elegida (debug 1.4.3) ----------
+   Clásico = paleta original; Claro/Oscuro cambian variables;
+   Sistema resuelve a Claro u Oscuro según el teléfono.
+   Navidad, Fin de año y Año Nuevo son apariencias independientes elegibles: ya no capa ni automáticas por fecha. */
+html[data-theme="claro"]{
+  --bg:#f6f2fb;--bg-soft:#efe8f8;--card:#ffffff;--card-2:#f1eaf9;
+  --line:#e0d4f2;--ink:#2a2140;--muted:#6b5f8a;--faint:#978bb5;
+  --pink:#e0447c;--pink-deep:#fde3ee;--lav:#7a63c9;
+  --violet:#6f5cc0;--violet-deep:#5847a3;
+  --chip-ink:#b01e57;--chip-line:#f3b8cf;
+  --featured-a:#fde3ee;--featured-b:#e9e2fb;
+  --tag-perfect-bg:#e9e2fb;--tag-partial-bg:#fdf0d3;--tag-partial-line:#e8cf8f;--warn:#9a6a08;
+  --glow-a:rgba(240,86,143,.10);--glow-b:rgba(111,92,192,.10);
+  --perfect-a:#8a76d6;--perfect-b:#6f5cc0;
+}
+html[data-theme="oscuro"]{
+  --bg:#09090e;--bg-soft:#101016;--card:#16161e;--card-2:#1e1e28;
+  --line:#2c2c3a;--ink:#f2f2f5;--muted:#a9a9b8;--faint:#7d7d8f;
+  --pink:#f0568f;--pink-deep:#331826;--lav:#c9b8ff;
+  --violet:#5a4aa8;--violet-deep:#483a8a;
+  --chip-ink:#ffb9d2;--chip-line:#5c2c44;
+  --featured-a:#2b1620;--featured-b:#1d1830;
+  --tag-perfect-bg:#262038;--tag-partial-bg:#2e2612;--tag-partial-line:#5c4a16;
+  --glow-a:transparent;--glow-b:transparent;
+  --perfect-a:#4c3f8f;--perfect-b:#382c6e;
+}
+.theme-row{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:14px 4px;border-bottom:1px solid var(--line);font-weight:700;cursor:pointer}
+.theme-row input{width:22px;height:22px;accent-color:var(--pink)}
+html[data-theme="claro"] .cfg-menu-row{background:rgba(42,33,64,.05)}
+html[data-theme="claro"] .guide-card,html[data-theme="claro"] .history-card{background:#ffffff;color:var(--ink)}
+html[data-theme="claro"] .tab-bar{box-shadow:0 10px 30px rgba(42,33,64,.15)}
+
+/* ---------- Apariencias de temporada (independientes) ----------
+   Se eligen en Configuración como cualquier otra apariencia;
+   no se aplican por fecha ni sobre las demás. */
+html[data-theme="navidad"] {
   --bg: #0d1a14; --bg-soft: #12241b; --card: #16291f; --card-2: #1d3528;
   --line: #2c4a38; --pink: #e5484d; --pink-deep: #3d1a1c; --lav: #a8d8b9;
   --violet: #2f7d4f; --violet-deep: #256b42; --muted: #b9d6c2; --faint: #8fb59c;
+  --ink:#f3f8f4; --chip-ink:#ffc9c9; --chip-line:#6b2c2e;
+  --featured-a:#3d1a1c; --featured-b:#16291f;
+  --tag-perfect-bg:#1d3528; --tag-partial-bg:#33270f; --tag-partial-line:#6b5518;
+  --glow-a:rgba(229,72,77,.13); --glow-b:rgba(47,125,79,.16);
+  --perfect-a:#2f7d4f; --perfect-b:#256b42; --perfect-label:#d9f2e2;
 }
-body[data-season="fin"] {
+html[data-theme="fin"] {
   --bg: #171208; --bg-soft: #201809; --card: #271d0d; --card-2: #322612;
   --line: #4d3a1a; --lav: #f0d9a0;
   --violet: #b8860b; --violet-deep: #96700a; --muted: #ddc99a; --faint: #b39f6e;
+  --ink:#fbf3dd; --pink:#e8b34b; --pink-deep:#3a2a0d;
+  --chip-ink:#ffe1a0; --chip-line:#6b5518;
+  --featured-a:#3a2a0d; --featured-b:#271d0d;
+  --tag-perfect-bg:#322612; --tag-partial-bg:#3a2f16; --tag-partial-line:#6b5518;
+  --glow-a:rgba(232,179,75,.14); --glow-b:rgba(184,134,11,.14);
+  --perfect-a:#b8860b; --perfect-b:#96700a; --perfect-label:#fff3d6;
 }
-body[data-season="nuevo"] {
+html[data-theme="nuevo"] {
   --bg: #0a1226; --bg-soft: #0f1a36; --card: #142242; --card-2: #1a2c54;
   --line: #2a4176; --lav: #a9c6ff;
   --violet: #3d6bd8; --violet-deep: #2f56b5; --muted: #bccdf2; --faint: #8ea6d8;
+  --ink:#eef3ff; --pink:#e8b34b; --pink-deep:#33270f;
+  --chip-ink:#ffe1a0; --chip-line:#6b5518;
+  --featured-a:#33270f; --featured-b:#142242;
+  --tag-perfect-bg:#1a2c54; --tag-partial-bg:#33270f; --tag-partial-line:#6b5518;
+  --glow-a:rgba(232,179,75,.12); --glow-b:rgba(61,107,216,.18);
+  --perfect-a:#3d6bd8; --perfect-b:#2f56b5; --perfect-label:#dbe7ff;
 }
 .season-banner {
   text-align: center; font-family: "Baloo 2", sans-serif; font-weight: 800;
   font-size: 1.05rem; color: var(--pink); margin: 0 0 14px;
   letter-spacing: .02em;
 }
-body[data-season] .wrap { position: relative; }
-body[data-season="navidad"] .season-banner::before,
-body[data-season="navidad"] .season-banner::after { content: " ❄ "; color: var(--lav); }
-body[data-season="fin"] .season-banner::before,
-body[data-season="fin"] .season-banner::after { content: " ✦ "; color: var(--lav); }
-body[data-season="nuevo"] .season-banner::before,
-body[data-season="nuevo"] .season-banner::after { content: " 🎆 "; }
+html[data-theme="navidad"] .wrap,html[data-theme="fin"] .wrap,html[data-theme="nuevo"] .wrap { position: relative; }
+html[data-theme="navidad"] .season-banner::before,
+html[data-theme="navidad"] .season-banner::after { content: " ❄ "; color: var(--lav); }
+html[data-theme="fin"] .season-banner::before,
+html[data-theme="fin"] .season-banner::after { content: " ✦ "; color: var(--lav); }
+html[data-theme="nuevo"] .season-banner::before,
+html[data-theme="nuevo"] .season-banner::after { content: " 🎆 "; }
 
 /* Navidad: bordes nevados, luces enrolladas y copos cayendo. */
-body[data-season="navidad"] .how,
-body[data-season="navidad"] section.panel,
-body[data-season="navidad"] .btn,
-body[data-season="navidad"] .chip,
-body[data-season="navidad"] input {
+html[data-theme="navidad"] .how,
+html[data-theme="navidad"] section.panel,
+html[data-theme="navidad"] .btn,
+html[data-theme="navidad"] .chip,
+html[data-theme="navidad"] input {
   border-color: rgba(240, 248, 255, .55);
   box-shadow: 0 -3px 0 0 rgba(255,255,255,.85) inset,
               0 2px 10px rgba(190, 225, 255, .18);
 }
-body[data-season="navidad"] .how,
-body[data-season="navidad"] section.panel { position: relative; }
-body[data-season="navidad"] .how::before,
-body[data-season="navidad"] section.panel::before {
+html[data-theme="navidad"] .how,
+html[data-theme="navidad"] section.panel { position: relative; }
+html[data-theme="navidad"] .how::before,
+html[data-theme="navidad"] section.panel::before {
   content: ""; position: absolute; left: 14px; right: 14px; top: -7px; height: 12px;
   background:
     radial-gradient(circle 5px at 10px 6px, #ffd166 98%, transparent),
@@ -344,9 +397,9 @@ body[data-season="navidad"] section.panel::before {
   line-height: 1; flex: 0 0 auto;
 }
 
-/* ---------- Pestañas: Inicio · Guía · Jugar · Configuración ----------
+/* ---------- Pestañas: Inicio · Dinámicas · Configuración ----------
    Barra inferior fija acorde al estilo original; usa las mismas
-   variables, así la apariencia de temporada la tiñe como capa. */
+   variables, así cada apariencia la tiñe. */
 .wrap { padding-bottom: 118px; }
 .tab-bar {
   position: sticky; top: 0; z-index: 45; margin: 14px 0; border-radius: 16px;
@@ -363,7 +416,7 @@ body[data-season="navidad"] section.panel::before {
 }
 .tab-btn.active { background: var(--card-2); color: var(--pink); box-shadow: inset 0 0 0 1px var(--line); }
 .tab-btn:disabled { opacity: .38; cursor: not-allowed; }
-body[data-season="navidad"] .tab-bar {
+html[data-theme="navidad"] .tab-bar {
   border-top-color: rgba(240, 248, 255, .55);
   box-shadow: 0 -3px 0 0 rgba(255,255,255,.85) inset,
               0 -2px 10px rgba(190, 225, 255, .18);
@@ -378,8 +431,234 @@ body[data-season="navidad"] .tab-bar {
 
 .guide-overlay{position:fixed;inset:0;background:rgba(10,8,20,.72);display:flex;align-items:center;justify-content:center;padding:18px;z-index:60}
 .guide-overlay.hidden{display:none}
-.guide-card{background:#1e1832;border:1px solid var(--pink);border-radius:22px;padding:20px;max-height:86vh;overflow:auto;box-shadow:0 0 24px rgba(240,86,143,.35)}
+.guide-card{background:var(--card);color:var(--ink);border:1px solid var(--pink);border-radius:22px;padding:20px;max-height:86vh;overflow:auto;box-shadow:0 0 24px rgba(240,86,143,.35)}
 
 .tab-bar{position:sticky}
 .tab-cat{position:absolute;top:-24px;left:46%;font-size:22px;animation:catstep .45s ease-in-out infinite alternate;pointer-events:none;z-index:46}
 @keyframes catstep{from{transform:translateY(0) rotate(-4deg)}to{transform:translateY(-3px) rotate(4deg)}}
+
+.heart-box{position:relative;display:block;margin:8px auto;width:120px;height:120px;border:0;background:transparent;cursor:pointer;transition:transform .6s;padding:0}.heart-box img{width:100%;height:100%;border-radius:28px}.heart-box .bow{position:absolute;top:-14px;right:-10px;font-size:44px;filter:sepia(.6) saturate(2) hue-rotate(5deg) brightness(1.25)}
+.heart-box.open{transform:scale(1.15) rotate(-6deg)}
+.coupon-card{perspective:800px;margin:14px auto;max-width:340px;height:170px;cursor:pointer}
+.coupon-inner{position:relative;width:100%;height:100%;transition:transform .7s;transform-style:preserve-3d}
+.coupon-card.flipped .coupon-inner{transform:rotateY(180deg)}
+.coupon-face{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;padding:18px;border-radius:24px;background:#f0568f;color:#fff;border:2px solid #f0568f;backface-visibility:hidden;font-weight:700}
+.coupon-back{transform:rotateY(180deg);background:#b8a7e8;border-color:#b8a7e8;color:#241d3d}
+#gratitudeInput{background:repeating-linear-gradient(#fff8e7,#fff8e7 27px,#f3d9a4 28px);color:#4a3b2a;border:1px solid #e8cf9f;border-radius:14px;padding:6px 14px;line-height:28px;background-origin:content-box;background-position:0 27px;font-family:inherit;box-shadow:0 4px 14px rgba(0,0,0,.25);resize:vertical}
+#gratitudeInput:focus{outline:2px solid #f0568f}
+
+.envelope-overlay{position:fixed;inset:0;background:rgba(10,6,24,.72);display:flex;align-items:center;justify-content:center;z-index:60;padding:20px}
+.envelope-overlay.hidden{display:none}
+.envelope-card{position:relative;max-width:340px;width:100%;min-height:220px;border-radius:24px;background:#b8a7e8;color:#241d3d;padding:56px 22px 22px;text-align:center;box-shadow:0 18px 44px rgba(0,0,0,.45)}
+.envelope-flap{position:absolute;top:0;left:0;right:0;height:74px;background:#9d86d9;border-radius:24px 24px 50% 50%;transform-origin:top;transition:transform .7s}
+.envelope-card.open .envelope-flap{transform:rotateX(180deg)}
+.wax-seal{position:absolute;top:34px;left:50%;transform:translateX(-50%);width:64px;height:64px;border-radius:50%;border:4px solid #b91c4f;box-shadow:0 4px 12px rgba(0,0,0,.35);transition:opacity .5s,transform .5s}
+.envelope-card.open .wax-seal{opacity:0;transform:translateX(-50%) scale(1.4)}
+.envelope-text{font-size:1.1rem;font-weight:700;line-height:1.5}
+
+.history-card{position:relative;max-width:360px;width:100%;max-height:80vh;overflow:auto;border-radius:24px;background:var(--card);color:var(--ink);border:1px solid var(--line);padding:22px;box-shadow:0 18px 44px rgba(0,0,0,.45)}
+.history-close{position:absolute;top:10px;right:12px;width:36px;height:36px;border:0;border-radius:50%;background:#f0568f;color:#fff;font-size:18px;cursor:pointer}
+
+.envelope-sheet{background:#fff8e7;border-radius:14px;padding:22px 18px;margin:14px 4px;box-shadow:0 8px 22px rgba(0,0,0,.28);transform:translateY(46px);opacity:0;transition:transform .8s ease .25s,opacity .8s ease .25s}
+.envelope-card.open .envelope-sheet{transform:translateY(0);opacity:1}
+.envelope-text{font-family:"Segoe Script","Brush Script MT","Comic Sans MS",cursive;font-style:italic;color:#4a3b2a;font-size:1.35rem}
+
+/* Configuración limpia: filas tocables con chevron */
+.cfg-row{display:grid;grid-template-columns:minmax(0,1fr) 24px;column-gap:12px;align-items:center;width:100%;padding:14px 4px;background:none;border:0;border-bottom:1px solid rgba(255,255,255,.08);color:inherit;font:inherit;font-weight:700;text-align:left;cursor:pointer}
+.cfg-chev{color:var(--muted,#9a93b8);font-size:1.3rem;line-height:1;flex:0 0 24px;width:24px;text-align:center;align-self:center}
+.cfg-note{margin:6px 0 10px!important;font-size:.85rem}
+.cfg-link{background:none;border:0;color:var(--muted,#9a93b8);font:inherit;font-size:.9rem;text-decoration:underline;cursor:pointer;padding:6px 0}
+
+.cfg-menu-row{display:grid;grid-template-columns:minmax(0,1fr) 24px;column-gap:12px;align-items:center;width:100%;padding:18px;margin:0 0 12px;border:0;border-radius:20px;background:rgba(255,255,255,.06);color:inherit;font:inherit;font-size:1.1rem;cursor:pointer;text-align:left}
+.cfg-back{background:none;border:0;color:#f0568f;font:inherit;cursor:pointer;padding:6px 0}
+.cfg-view-title{margin:4px 0 14px}
+
+.cfg-menu-label{display:flex;align-items:center;gap:14px;min-width:0;flex:1 1 auto;padding-right:4px}
+.cfg-icon{width:34px;height:28px;flex:0 0 auto}
+
+/* Botones por apariencia (debug143s): cada modo tiñe primario,
+   fantasma, pestaña activa y opción marcada; las de temporada tiñen con sus acentos, sin perder contraste. */
+:root{--btn-a:#6f5cc0;--btn-b:#f0568f;--btn-ink:#fff;--btn-ghost:var(--card-2);--btn-line:var(--line);--btn-wa:#1faa55}
+html[data-theme="claro"]{--btn-a:#6f5cc0;--btn-b:#d63a72;--btn-ink:#fff;--btn-ghost:#ffffff;--btn-line:#d9c8f0;--btn-wa:#178a46}
+html[data-theme="oscuro"]{--btn-a:#4c3f8f;--btn-b:#c94a7c;--btn-ink:#fff;--btn-ghost:#1a1a1d;--btn-line:#34343f;--btn-wa:#177a3f}
+html[data-theme="navidad"]{--btn-a:#2f7d4f;--btn-b:#d63a3f}
+html[data-theme="fin"]{--btn-a:#96700a;--btn-b:#c98a12;--btn-ink:#fff8e7}
+html[data-theme="nuevo"]{--btn-a:#3d6bd8;--btn-b:#d9a441;--btn-ink:#101a33}
+.btn{background:linear-gradient(120deg,var(--btn-a),var(--btn-b));color:var(--btn-ink)}
+.btn.ghost{background:var(--btn-ghost);border-color:var(--btn-line);color:var(--ink)}
+.btn.wa{background:var(--btn-wa);color:#fff}
+.tab-btn.active{color:var(--pink)}
+.opt[aria-pressed="true"],.opt.depends[aria-pressed="true"]{background:var(--pink-deep);border-color:var(--violet)}
+.cfg-back{color:var(--pink)}
+.history-close{background:var(--pink);color:#fff}
+html[data-theme="claro"] .cfg-row{border-bottom-color:rgba(42,33,64,.1)}
+
+/* Inicio como feed de tarjetas (debug143v): lo que ya había
+   —tiempo juntos, fechas destacadas, gratitud y cupones,
+   racha/historial— acomodado en tarjetas con las variables de
+   cada apariencia, sin tocar IDs ni funciones. */
+.tab-panel.feed{display:grid;gap:14px}
+.tab-panel.feed .feed-card{margin:0;padding:18px;border-radius:24px;box-shadow:0 12px 30px rgba(0,0,0,.18)}
+html[data-theme="claro"] .tab-panel.feed .feed-card{box-shadow:0 12px 30px rgba(42,33,64,.12)}
+.feed-kicker{margin:0 0 4px;font-size:.78rem;font-weight:800;letter-spacing:.12em;text-transform:uppercase;color:var(--pink)}
+.tab-panel.feed .feed-card h2{margin-bottom:10px}
+.feed-hero{background:linear-gradient(135deg,var(--btn-a),var(--btn-b))!important;color:var(--btn-ink);border-color:transparent!important;text-align:center}
+.feed-hero .feed-kicker{color:inherit;opacity:.85}
+.feed-hero-title{font-size:1rem!important;opacity:.9;margin-bottom:2px!important}
+.feed-hero-big{font-size:clamp(1.7rem,7vw,2.3rem);line-height:1.15;margin:4px 0}
+.feed-hero-big span{color:inherit}
+.feed-hero-sub{color:inherit!important;opacity:.92;margin-bottom:14px!important}
+.feed-subcard{background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:18px;padding:14px;text-align:left}
+.feed-subcard h3{font-size:1.05rem;margin-bottom:4px}
+.feed-subcard .field-label{margin-top:12px}
+.feed-rail{display:flex;gap:10px;overflow-x:auto;padding:8px 2px 10px;scroll-snap-type:x proximity;-webkit-overflow-scrolling:touch}
+.feed-rail:empty{display:none}
+.feed-rail .hist-row{flex:0 0 148px;flex-direction:column;align-items:flex-start;justify-content:flex-start;gap:4px;margin:0;padding:12px;scroll-snap-align:start}
+.feed-rail .hist-row .h-score{font-family:"Baloo 2",sans-serif;font-size:1.35rem;color:var(--pink)}
+.feed-rail .hist-row .btn{width:auto;min-height:40px;padding:8px 14px;margin-top:6px;font-size:.9rem}
+.feed-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.feed-mini{background:var(--card-2);border:1px solid var(--line);border-radius:18px;padding:12px;display:flex;flex-direction:column}
+.feed-mini .field-label{margin:0 0 8px;font-size:.92rem}
+.feed-mini textarea{flex:1;min-height:96px}
+.feed-mini .btn{min-height:48px;padding:11px 10px;font-size:.94rem}
+.feed-mini-center{align-items:center;text-align:center}
+.feed-mini-center .btn-row{width:100%;margin-top:auto}
+.feed-mini-note{margin:6px 0 10px!important;font-size:.9rem}
+#weeklyPanel .heart-box{width:88px;height:88px;margin:2px auto}
+#weeklyPanel .heart-box .bow{font-size:32px;top:-10px;right:-8px}
+.feed-center{text-align:center;margin:0 0 4px!important}
+@media (max-width:380px){.feed-grid{grid-template-columns:1fr 1fr;gap:8px}.feed-mini{padding:10px}.feed-rail .hist-row{flex-basis:132px}}
+
+/* Página acotada a la pantalla (debug143w): sin desborde de
+   ancho ni alto innecesario en ningún tamaño. */
+html,body{max-width:100%;overflow-x:hidden}
+html{height:100%}
+body{min-height:100dvh;width:100%}
+img,svg,canvas,video{max-width:100%}
+.wrap{width:100%;max-width:min(680px,100%);padding:20px 14px calc(28px + env(safe-area-inset-bottom))}
+.tab-bar{max-width:100%}
+.tab-btn{min-width:0;overflow-wrap:anywhere}
+.tab-panel.feed,section.panel,.how,.qcard,.rcard{min-width:0;max-width:100%}
+.feed-grid{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+.feed-mini,.feed-subcard{min-width:0}
+.feed-rail{max-width:100%;overscroll-behavior-x:contain;scrollbar-width:none}
+.feed-rail::-webkit-scrollbar{display:none}
+.feed-rail .hist-row{flex-basis:min(148px,72vw)}
+.coupon-card{width:min(340px,100%)}
+.envelope-card,.history-card,.guide-card,.midnight-card{max-width:min(100%,420px);max-height:calc(100dvh - 40px);overflow:auto}
+.guide-card{max-height:calc(100dvh - 36px)}
+.history-card{max-height:calc(100dvh - 40px)}
+.heart-box .bow{right:-4px}
+h1,h2,h3,p,.btn,.opt,.hist-row,.ans-row{overflow-wrap:anywhere}
+input.text-input,#gratitudeInput{max-width:100%;min-width:0}
+@media (max-width:380px){.wrap{padding-left:10px;padding-right:10px}.feed-rail .hist-row{flex-basis:min(132px,72vw)}}
+
+/* Dinámicas como feed de tarjetas (debug143x): primero el
+   cuestionario del día y luego, por separado, caja de
+   gratitud y cupones; «Esta semana» sale de Inicio, que
+   queda con tiempo juntos, fechas y racha/recuerdos.
+   Mismo principio que Inicio, con las variables de cada
+   apariencia; cupones rosa/lavanda, sobre lavanda y hoja
+   crema intactos. */
+.tab-panel.feed .feed-card{background:var(--card);border:1px solid var(--line);border-radius:24px;padding:18px;box-shadow:0 12px 30px rgba(0,0,0,.18)}
+html[data-theme="claro"] .tab-panel.feed .feed-card{box-shadow:0 12px 30px rgba(42,33,64,.12)}
+#tab-jugar .day-head.feed-card{margin:0;text-align:left}
+#tab-jugar .day-head.feed-hero p{color:inherit;opacity:.92}
+#tab-jugar .day-head.feed-hero .chip{background:var(--card);color:var(--muted);border-color:transparent}
+#tab-jugar .day-head.feed-hero .chip strong{color:var(--ink)}
+#tab-jugar .day-head.feed-hero .chip.pink{background:var(--pink-deep);color:var(--chip-ink)}
+#tab-jugar .progress-row{margin:0 2px 10px}
+#tab-jugar .qcard{background:var(--card-2)}
+#tab-jugar #resultsSection:not(.hidden){display:grid;gap:14px;min-width:0}
+#tab-jugar .finish-banner{margin-top:0}
+#tab-jugar .panel-results{margin-top:0}
+#tab-jugar #results .rcard:first-child,#tab-jugar #results .featured-card:first-child{margin-top:0}
+#tab-jugar .finish-zone.panel{margin-top:0}
+#couponPanel .coupon-card{margin-top:6px}
+
+/* Dinámicas organizada por urgencia (debug143y): sección Hoy
+   (cuestionario con tema, estado y botón; comparativa ahí) y
+   sección Esta semana (gratitud y cupones en tarjetas separadas
+   con estado y caducidad). Detalle plegable sin salir de la
+   pestaña; variables de cada apariencia, como el resto. */
+.dyn-section{display:grid;gap:14px;min-width:0;max-width:100%}
+.dyn-section-head{display:flex;align-items:baseline;justify-content:space-between;gap:10px;margin:6px 2px 0}
+.dyn-section-head h2{margin:0;font-size:1.35rem}
+.dyn-section-note{font-size:.85rem;font-weight:700;color:var(--pink);white-space:nowrap}
+.dyn-card-head{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.dyn-card-head h2{margin-bottom:0!important}
+.dyn-status{margin:8px 0 0;font-size:.95rem;color:var(--ink)}
+.dyn-status-label{font-weight:800;letter-spacing:.08em;text-transform:uppercase;font-size:.75rem;color:var(--pink);margin-right:6px}
+.dyn-expiry{margin:4px 0 10px;font-size:.88rem;color:var(--muted)}
+#tab-jugar .dyn-section .feed-card{margin:0}
+
+/* Racha viva estilo Aural (debug143z): tarjeta con llama y
+   odómetro y semana marcada; variables de cada apariencia. */
+.streak-live .streak-hero{text-align:center;padding:6px 0 2px}
+.streak-flame{color:var(--pink);line-height:0;filter:drop-shadow(0 6px 14px rgba(0,0,0,.25))}
+.streak-count-wrap{display:flex;align-items:baseline;justify-content:center;gap:8px;margin-top:2px}
+.streak-count{font-family:"Baloo 2",sans-serif;font-size:clamp(3rem,16vw,4.2rem);font-weight:800;line-height:1;color:var(--pink);font-variant-numeric:tabular-nums}
+.streak-unit{font-family:"Baloo 2",sans-serif;font-size:1.25rem;font-weight:800;color:var(--ink)}
+.streak-live .streak-line{font-size:1.05rem;color:var(--muted);margin:2px 0 0}
+.streak-week{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;margin:16px 0 4px}
+.streak-day{display:flex;flex-direction:column;align-items:center;gap:5px;min-width:0}
+.streak-day-name{font-size:.75rem;font-weight:800;letter-spacing:.08em;color:var(--muted)}
+.streak-day-dot{width:min(38px,100%);aspect-ratio:1;border-radius:50%;display:grid;place-items:center;font-weight:800;font-size:.9rem;background:var(--card-2);border:1px solid var(--line);color:var(--muted)}
+.streak-day.done .streak-day-dot{background:linear-gradient(135deg,var(--btn-a),var(--btn-b));border-color:transparent;color:var(--btn-ink)}
+.streak-day.today .streak-day-dot{outline:2px solid var(--pink);outline-offset:2px}
+.streak-day.today .streak-day-name{color:var(--pink)}
+.streak-day.future{opacity:.45}
+
+/* Cuestionario diario, Gratitud y Cupones como menús de acceso
+   (debug143z3): filas con icono, estado y › como Configuración,
+   vista propia con ‹ Dinámicas. Dentro de Gratitud, en orden:
+   primero la caja/sobre recibido, luego la nota a escribir y
+   por último el botón de gratitudes recibidas; espacios
+   amplios a todo el ancho, sin apretarse. Sin contador en
+   Cupones. Variables de cada apariencia; sobre lavanda, hoja
+   crema y cupones rosa/lavanda intactos. */
+.dyn-menu-row{margin:0;text-align:left}
+.dyn-menu-row .cfg-menu-label{min-width:0}
+.dyn-menu-text{display:flex;flex-direction:column;gap:2px;min-width:0;flex:1 1 auto;padding-right:8px;overflow-wrap:break-word}
+.dyn-menu-name{font-weight:700}
+.dyn-menu-status{font-size:.85rem;font-weight:400;color:var(--muted)}
+#dynMenu{display:grid;gap:18px;min-width:0}
+.dyn-menu-list{display:grid;gap:12px;min-width:0}
+.dyn-view{display:grid;gap:14px;min-width:0}
+.dyn-view .cfg-view-title{margin:0}
+.dyn-view .feed-card{margin:0}
+.gratitude-spaces{display:grid;gap:16px;margin-top:6px}
+.gratitude-space{background:var(--card-2);border:1px solid var(--line);border-radius:20px;padding:20px 18px;min-width:0}
+.gratitude-space h3{margin:0 0 12px;font-size:1.12rem}
+.gratitude-space-write .field-label{margin:0 0 10px;font-size:1rem}
+.gratitude-space-write #gratitudeInput{width:100%;min-height:168px;font-size:1.05rem;padding:8px 16px}
+.gratitude-space-write .btn-row{margin-top:14px}
+.gratitude-space-write .btn{min-height:52px;font-size:1rem}
+.gratitude-space-received{text-align:center}
+#weeklyPanel .gratitude-space-received .heart-box{width:148px;height:148px;margin:6px auto 4px}
+#weeklyPanel .gratitude-space-received .heart-box .bow{font-size:48px;top:-16px;right:-10px}
+.gratitude-space-received .feed-mini-note{margin:10px 0 14px!important;font-size:.98rem}
+.gratitude-history-row{margin-top:16px}
+.gratitude-history-row .btn{min-height:52px;font-size:1rem}
+#couponPanel .coupon-card{width:min(420px,100%);height:200px;margin:10px auto 14px}
+#couponPanel .coupon-face{font-size:1.12rem;padding:24px}
+#couponPanel .btn{min-height:52px;font-size:1rem}
+@media (max-width:380px){.gratitude-space{padding:16px 14px}#weeklyPanel .gratitude-space-received .heart-box{width:128px;height:128px}}
+
+/* Gratitud y Cupones siempre con detalle (debug143z5) */
+.gratitude-panel,.coupon-panel{padding:22px 18px}
+.gratitude-panel .dyn-status,.coupon-panel .dyn-status{background:var(--card-2);border:1px solid var(--line);border-radius:14px;padding:12px 14px;line-height:1.45}
+.gratitude-panel .dyn-expiry,.coupon-panel .dyn-expiry{margin:10px 2px 16px;text-align:center}
+.gratitude-spaces{gap:18px}
+.gratitude-space{box-shadow:0 10px 28px rgba(0,0,0,.14)}
+.gratitude-space-received{padding:24px 18px 20px}
+.gratitude-space-received h3,.gratitude-space-write h3{text-align:center}
+#weeklyPanel .gratitude-space-received .heart-box{transition:transform .25s ease}
+#weeklyPanel .gratitude-space-received .heart-box:active{transform:scale(.97)}
+.gratitude-space-write{padding:22px 18px}
+.gratitude-space-write .field-label{text-align:center;line-height:1.4}
+.gratitude-space-write #gratitudeInput{min-height:190px;border-radius:16px}
+.gratitude-history-row .btn{width:100%}
+.coupon-panel .coupon-card{margin-top:14px}
+.coupon-panel .btn-row .btn{min-height:52px;font-size:1rem}
+@media (max-width:380px){.gratitude-panel,.coupon-panel{padding:18px 14px}.gratitude-space-write #gratitudeInput{min-height:170px}}
