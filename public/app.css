@@ -329,6 +329,63 @@ body[data-theme="claro"][data-season="nuevo"]{
   --line:#c2d4f2;--ink:#16294d;--muted:#4d6390;--faint:#7d94bd;
   --pink:#d9a441;--pink-deep:#f7ecd4;--lav:#3d6bd8;--violet:#3d6bd8;--violet-deep:#2f56b5;
 }
+/* Temporada sobre Clásico frente a Oscuro: no deben verse iguales.
+   Clásico conserva el fondo azulado/morado de la app, teñido de
+   temporada y con sus resplandores de color. Oscuro queda en negro
+   neutro, sin resplandores, con acentos de temporada más sobrios.
+   Sistema resuelve a Claro u Oscuro, así que hereda el suyo. */
+body[data-theme="clasico"][data-season="navidad"]{
+  --bg:#10161f;--bg-soft:#151e2a;--card:#1a2433;--card-2:#223044;
+  --line:#32465c;--ink:#f3effc;--muted:#b4c9c4;--faint:#8aa3a8;
+  --pink:#e5484d;--pink-deep:#3d1a24;--lav:#a8d8b9;
+  --violet:#2f7d4f;--violet-deep:#256b42;
+}
+body[data-theme="clasico"][data-season="fin"]{
+  --bg:#17121d;--bg-soft:#1f1826;--card:#261e30;--card-2:#31273c;
+  --line:#4a3a52;--ink:#f3effc;--muted:#d8c6c2;--faint:#a894a6;
+  --pink:#f0568f;--pink-deep:#40202f;--lav:#f0d9a0;
+  --violet:#b8860b;--violet-deep:#96700a;
+}
+body[data-theme="clasico"][data-season="nuevo"]{
+  --bg:#0e1026;--bg-soft:#141736;--card:#1a1e42;--card-2:#222856;
+  --line:#343a74;--ink:#f3effc;--muted:#bcc3ee;--faint:#8e96c8;
+  --pink:#f0568f;--pink-deep:#40202f;--lav:#a9c6ff;
+  --violet:#3d6bd8;--violet-deep:#2f56b5;
+}
+body[data-theme="oscuro"][data-season]{
+  --bg:#070708;--bg-soft:#0d0d0f;--card:#121214;--card-2:#1a1a1d;
+  --ink:#f2f2f5;--muted:#a9a9b8;--faint:#7d7d8f;
+  background:var(--bg);
+}
+body[data-theme="oscuro"][data-season="navidad"]{
+  --line:#26302a;--pink:#c94f52;--pink-deep:#2b1719;--lav:#8fb8a0;
+  --violet:#3f6b52;--violet-deep:#33573f;
+}
+body[data-theme="oscuro"][data-season="fin"]{
+  --line:#302a20;--pink:#b98a3e;--pink-deep:#2b2113;--lav:#cbb27f;
+  --violet:#8a6a24;--violet-deep:#70561d;
+}
+body[data-theme="oscuro"][data-season="nuevo"]{
+  --line:#232a38;--pink:#c9a86a;--pink-deep:#2b2417;--lav:#8fa8d8;
+  --violet:#3a5a9e;--violet-deep:#2f4a82;
+}
+/* En Oscuro, la nieve y las luces de Navidad también se atenúan. */
+body[data-theme="oscuro"][data-season="navidad"] .how,
+body[data-theme="oscuro"][data-season="navidad"] section.panel,
+body[data-theme="oscuro"][data-season="navidad"] .btn,
+body[data-theme="oscuro"][data-season="navidad"] .chip,
+body[data-theme="oscuro"][data-season="navidad"] input{
+  border-color:rgba(240,248,255,.28);
+  box-shadow:0 -3px 0 0 rgba(255,255,255,.45) inset;
+}
+body[data-theme="oscuro"][data-season="navidad"] .how::before,
+body[data-theme="oscuro"][data-season="navidad"] section.panel::before{
+  opacity:.55;filter:none;
+}
+body[data-theme="oscuro"][data-season="navidad"] .tab-bar{
+  border-top-color:rgba(240,248,255,.28);
+  box-shadow:0 -3px 0 0 rgba(255,255,255,.45) inset;
+}
 .season-banner {
   text-align: center; font-family: "Baloo 2", sans-serif; font-weight: 800;
   font-size: 1.05rem; color: var(--pink); margin: 0 0 14px;
