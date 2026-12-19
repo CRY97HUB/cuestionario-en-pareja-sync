@@ -4,9 +4,32 @@ document.addEventListener("visibilitychange",function(){if(!document.hidden)keep
 "use strict";
 /* Apariencia elegida: clasico (original), claro, oscuro,
    sistema (sigue al teléfono) y las de temporada navidad, fin
-   y nuevo como apariencias independientes elegibles. Ya no se
-   aplican por fecha ni como capa sobre las demás.
-   Persistente local en cq-appearance. */
+   y nuevo como apariencias independientes elegibles. Además,
+   en sus fechas fijadas (hora de Cuba del servidor) la de
+   temporada se pone automática y manda sobre la elegida; fuera
+   de esas fechas vuelve la elegida. Persistente local en
+   cq-appearance (la elección no se sobrescribe). */
+var serverOffsetMs = 0;
+try { serverOffsetMs = Number(localStorage.getItem("cq-server-offset")) || 0; } catch (e) {}
+function serverNowMs() { return Date.now() + serverOffsetMs; }
+function autoSeasonAppearance(ms) {
+  var cuba = new Date(ms - 4 * 3600 * 1000);
+  var m = cuba.getUTCMonth() + 1, d = cuba.getUTCDate();
+  var secs = cuba.getUTCHours() * 3600 + cuba.getUTCMinutes() * 60 + cuba.getUTCSeconds();
+  if (m === 12 && d >= 14 && d <= 25) return "navidad";
+  if (m === 12 && d >= 26 && d <= 30) return "fin";
+  if (m === 12 && d === 31) return secs < 23 * 3600 + 59 * 60 + 50 ? "fin" : "nuevo";
+  if (m === 1 && d <= 2) return "nuevo";
+  return null;
+}
+var activeAutoSeason = null;
+function refreshAppearanceSeason() {
+  var auto = autoSeasonAppearance(serverNowMs());
+  if (auto === activeAutoSeason) return;
+  var cur = "clasico";
+  try { cur = localStorage.getItem("cq-appearance") || "clasico"; } catch (e) {}
+  applyAppearance(cur);
+}
 var SEASON_TEXT = {
   navidad: "¡Feliz Navidad, en pareja!",
   fin: "Fin de año, en pareja",
@@ -79,12 +102,16 @@ function startSnowTick(ctx, canvas) {
 function applyAppearance(choice) {
   var valid = ["clasico", "claro", "oscuro", "sistema", "navidad", "fin", "nuevo"];
   if (valid.indexOf(choice) < 0) choice = "clasico";
-  var resolved = choice;
-  if (choice === "sistema") {
+  var auto = autoSeasonAppearance(serverNowMs());
+  activeAutoSeason = auto;
+  var resolved = auto || choice;
+  if (!auto && choice === "sistema") {
     resolved = (window.matchMedia && window.matchMedia("(prefers-color-scheme: light)").matches) ? "claro" : "oscuro";
   }
   document.documentElement.setAttribute("data-theme", resolved);
   document.documentElement.setAttribute("data-theme-choice", choice);
+  if (auto) document.documentElement.setAttribute("data-theme-auto", auto);
+  else document.documentElement.removeAttribute("data-theme-auto");
   if (document.body) {
     document.body.setAttribute("data-theme", resolved);
     document.body.removeAttribute("data-season");
@@ -97,7 +124,7 @@ function applyAppearance(choice) {
     r.checked = (r.value === choice);
   });
   try { localStorage.setItem("cq-appearance", choice); } catch (e) {}
-  /* Cartel y nieve solo si se eligió una apariencia de temporada. */
+  /* Cartel y nieve si la apariencia activa es de temporada. */
   var banner = document.querySelector(".season-banner");
   if (SEASON_TEXT[resolved]) {
     if (!banner) {
@@ -113,6 +140,8 @@ function applyAppearance(choice) {
   if (resolved === "navidad") startSnow(); else stopSnow();
 }
 function chosenSeason() {
+  var auto = autoSeasonAppearance(serverNowMs());
+  if (auto) return auto;
   var choice = "clasico";
   try { choice = localStorage.getItem("cq-appearance") || "clasico"; } catch (e) {}
   return SEASON_TEXT[choice] ? choice : null;
@@ -121,6 +150,10 @@ function chosenSeason() {
   var saved = "clasico";
   try { saved = localStorage.getItem("cq-appearance") || "clasico"; } catch (e) {}
   applyAppearance(saved);
+  setInterval(refreshAppearanceSeason, 15000);
+  document.addEventListener("visibilitychange", function () {
+    if (!document.hidden) refreshAppearanceSeason();
+  });
   document.querySelectorAll('input[name="appearance"]').forEach(function (r) {
     r.addEventListener("change", function () { applyAppearance(r.value); });
   });
@@ -135,9 +168,6 @@ function chosenSeason() {
     else if (mq.addListener) mq.addListener(onSys);
   }
 })();
-
-var serverOffsetMs = 0;
-function serverNowMs() { return Date.now() + serverOffsetMs; }
 
 var DEPENDS = 16;
 var CUSTOM = 32;
@@ -309,7 +339,11 @@ async function api(path, opts) {
     throw new Error("No se pudo conectar con el servidor. Revisa tu conexión y vuelve a intentarlo.");
   }
   const data = await res.json().catch(function () { return {}; });
-  if (data && data.serverNow) serverOffsetMs = data.serverNow - Date.now();
+  if (data && data.serverNow) {
+    serverOffsetMs = data.serverNow - Date.now();
+    try { localStorage.setItem("cq-server-offset", String(serverOffsetMs)); } catch (e) {}
+    refreshAppearanceSeason();
+  }
   if (!res.ok) throw new Error(data.error || "El servidor devolvió un error. Vuelve a intentarlo.");
   return data;
 }
