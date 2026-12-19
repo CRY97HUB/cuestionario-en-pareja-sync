@@ -9,8 +9,8 @@
     <link rel="apple-touch-icon" href="icon-192.png" />
     <link rel="manifest" href="manifest.json" />
     <title>Cuestionario en pareja · Sala sincronizada</title>
-    <script src="appearance-init.js?v=debug143x"></script>
-    <link rel="stylesheet" href="app.css?v=debug143x" />
+    <script src="appearance-init.js?v=debug143y"></script>
+    <link rel="stylesheet" href="app.css?v=debug143y" />
   </head>
   <body>
     <!-- Tarjeta de medianoche: solo se muestra cuando hoy no hay tema. -->
@@ -82,6 +82,14 @@
 
       <!-- ============ Pestaña: Dinámicas (antes Jugar; id interno intacto) ============ -->
       <div class="tab-panel hidden feed" id="tab-jugar" role="tabpanel" aria-label="Dinámicas">
+      <!-- Orden por urgencia: primero lo que vence hoy (medianoche),
+           luego lo semanal. El detalle de cada tarjeta se abre aquí
+           mismo, sin salir de Dinámicas. -->
+      <section class="dyn-section" aria-label="Hoy">
+        <div class="dyn-section-head">
+          <h2>Hoy</h2>
+          <span class="dyn-section-note">Vence a medianoche</span>
+        </div>
       <header class="day-head feed-card feed-hero">
         <div class="day-meta">
           <span class="chip pink" id="dateChip">Hoy</span>
@@ -95,6 +103,8 @@
           <section class="panel panel-flush feed-card">
             <p class="feed-kicker">Dinámica diaria</p>
             <h2>Cuestionario de hoy</h2>
+            <p class="dyn-status"><span class="dyn-status-label">Tema</span> <strong id="quizThemeName">…</strong></p>
+            <p class="dyn-status"><span class="dyn-status-label">Estado</span> <strong id="quizStatus">Pendiente de responder</strong></p>
             <p class="sub">Al estar vinculados, la sala de hoy se abre sola en los dos teléfonos.</p>
             <div class="btn-row">
               <button class="btn" id="playBtn" disabled>Responder cuestionario</button>
@@ -156,9 +166,22 @@
             <p class="finish-note">Tu resultado se queda aquí hasta que pulses Terminar.</p>
           </div>
         </section>
+      </section>
+
+      <section class="dyn-section" aria-label="Esta semana">
+        <div class="dyn-section-head">
+          <h2>Esta semana</h2>
+          <span class="dyn-section-note">Vence el domingo</span>
+        </div>
         <section class="panel feed-card" id="weeklyPanel">
           <p class="feed-kicker">Esta semana</p>
-          <h2>Caja de gratitud</h2>
+          <div class="dyn-card-head">
+            <h2>Caja de gratitud</h2>
+            <button class="btn ghost dyn-detail-btn" id="gratitudeDetailBtn" aria-expanded="true" aria-controls="gratitudeDetail">Ocultar detalle</button>
+          </div>
+          <p class="dyn-status" id="gratitudeStatus">La tuya: pendiente de enviar · La de tu pareja: pendiente</p>
+          <p class="dyn-expiry" id="gratitudeExpiry"></p>
+          <div id="gratitudeDetail">
           <div class="feed-grid">
             <div class="feed-mini">
               <label class="field-label" for="gratitudeInput">Escríbele a tu pareja qué le agradeces</label>
@@ -170,6 +193,7 @@
               <p class="sub feed-mini-note">Toca el sobre para abrirla</p>
               <div class="btn-row"><button class="btn ghost" id="gratitudeHistoryBtn">Ver gratitudes</button></div>
             </div>
+          </div>
           </div>
           <div class="envelope-overlay hidden" id="gratitudeHistoryOverlay">
             <div class="history-card">
@@ -191,7 +215,13 @@
 
         <section class="panel feed-card" id="couponPanel">
           <p class="feed-kicker">Esta semana</p>
-          <h2>Cupones</h2>
+          <div class="dyn-card-head">
+            <h2>Cupones</h2>
+            <button class="btn ghost dyn-detail-btn" id="couponDetailBtn" aria-expanded="true" aria-controls="couponDetail">Ocultar detalle</button>
+          </div>
+          <p class="dyn-status" id="couponStatus">El tuyo: pendiente de canjear · El de tu pareja: pendiente</p>
+          <p class="dyn-expiry" id="couponExpiry"></p>
+          <div id="couponDetail">
           <div class="coupon-card" id="couponCard">
             <div class="coupon-inner" id="couponInner">
               <div class="coupon-face" id="couponMine">Tu cupón de la semana</div>
@@ -201,7 +231,9 @@
           <p class="sub feed-center">Toca la tarjeta para voltearla.</p>
           <div class="btn-row"><button class="btn ghost" id="couponRedeemBtn">Canjear mi cupón</button></div>
           <p class="streak-big feed-score" id="couponScore"></p>
+          </div>
         </section>
+      </section>
       </div>
 
       <!-- ============ Pestaña: Configuración ============ -->
@@ -345,6 +377,6 @@
          cargarse antes del script principal. -->
     <script src="libsodium.js"></script>
     <script src="libsodium-wrappers.js"></script>
-    <script src="app.js?v=debug143x"></script>
+    <script src="app.js?v=debug143y"></script>
   </body>
 </html>

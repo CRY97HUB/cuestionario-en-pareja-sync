@@ -666,6 +666,7 @@ async function loadToday() {
   state.themeName = t.themeName;
   state.questions = t.questions;
   document.getElementById("themeName").textContent = t.themeName;
+  document.getElementById("quizThemeName").textContent = t.themeName;
   return t;
 }
 loadToday().catch(function (e) {
@@ -675,6 +676,7 @@ loadToday().catch(function (e) {
   if (e.message.indexOf("Hoy no hay cuestionario") === 0) {
     noThemeToday = true;
     document.getElementById("themeName").textContent = "Próximo tema a medianoche";
+    document.getElementById("quizThemeName").textContent = "Próximo tema a medianoche";
     document.getElementById("roomMsg").textContent = e.message;
     document.getElementById("roomMsg").className = "msg";
     // La tarjeta cubre la página hasta medianoche, salvo que haya
@@ -824,6 +826,7 @@ async function loadRoomQuestions() {
   state.questions = r.questions;
   saveRoomLocal({ date: r.date, themeIndex: r.themeIndex });
   document.getElementById("themeName").textContent = r.themeName;
+  document.getElementById("quizThemeName").textContent = r.themeName;
   return r;
 }
 
@@ -1575,15 +1578,19 @@ function refreshLinkUI() {
   document.getElementById("linkStatus").textContent = linked
     ? "Vinculado con tu pareja."
     : "Vincula este teléfono con el de tu pareja una sola vez y la sala de cada día se abrirá sola, sin teclear códigos.";
+  var quizStatus = document.getElementById("quizStatus");
   if (!linked) {
     playBtn.disabled = true;
     playNote.textContent = "Vincula los dispositivos en Configuración para poder responder el cuestionario.";
+    if (quizStatus) quizStatus.textContent = "Sin vincular";
   } else if (doneTodayLocal()) {
     playBtn.disabled = true;
     playNote.textContent = "Ya respondieron el cuestionario de hoy.";
+    if (quizStatus) quizStatus.textContent = "Completado hoy";
   } else {
     playBtn.disabled = false;
     playNote.textContent = "";
+    if (quizStatus) quizStatus.textContent = "Pendiente de responder";
   }
   var pc = document.getElementById("playCountdown");
   if (pc) pc.classList.toggle("hidden", !(linked && doneTodayLocal()));
@@ -2064,6 +2071,12 @@ async function weeklySync() {
   } catch (e) {}
   renderWeekly();
 }
+function weeklyExpiryText() {
+  var months = ["enero","febrero","marzo","abril","mayo","junio","julio",
+    "agosto","septiembre","octubre","noviembre","diciembre"];
+  var end = new Date(Date.parse(weekId()) + 6 * 86400000);
+  return "Caduca el domingo " + end.getUTCDate() + " de " + months[end.getUTCMonth()];
+}
 function renderWeekly() {
   var score = document.getElementById("couponScore"); if (!score) return;
   var hist = weeklyLoad("cq-gratitude-history", []);
@@ -2089,6 +2102,41 @@ function renderWeekly() {
   score.textContent = "Tú " + myPts + " · Tu pareja " + theirPts + " · Juntos " + (myPts + theirPts);
   var btn = document.getElementById("couponRedeemBtn");
   if (btn) btn.disabled = !!myRed[weekId()];
+  // Estados y caducidad de cada tarjeta semanal (debug143y).
+  var pending = weeklyLoad("cq-weekly-pending", {});
+  var delivered = weeklyLoad("cq-weekly-delivered", {});
+  var sentPrefix = "gratitude-" + weekId() + "-";
+  var sentPending = Object.keys(pending).some(function (id) { return id.indexOf(sentPrefix) === 0; });
+  var sentDelivered = Object.keys(delivered).some(function (id) { return id.indexOf(sentPrefix) === 0; });
+  var gStatus = document.getElementById("gratitudeStatus");
+  if (gStatus) gStatus.textContent =
+    "La tuya: " + (sentDelivered ? "enviada y recibida por tu pareja"
+      : sentPending ? "enviada" : "pendiente de enviar") +
+    " · La de tu pareja: " + (thisWeek ? "recibida" : "pendiente");
+  var cStatus = document.getElementById("couponStatus");
+  if (cStatus) cStatus.textContent =
+    "El tuyo: " + (myRed[weekId()] ? "canjeado" : "pendiente de canjear") +
+    " · El de tu pareja: " + (theirRed[weekId()] ? "canjeado" : "pendiente");
+  ["gratitudeExpiry", "couponExpiry"].forEach(function (id) {
+    var el = document.getElementById(id);
+    if (el) el.textContent = weeklyExpiryText() + " a medianoche, hora de Cuba.";
+  });
+  // Orden por urgencia dentro de Esta semana: primero la tarjeta
+  // con algo pendiente de hacer en este teléfono. No se reordena
+  // mientras se escribe la gratitud, para no mover el texto.
+  var gPanel = document.getElementById("weeklyPanel");
+  var cPanel = document.getElementById("couponPanel");
+  var gInput = document.getElementById("gratitudeInput");
+  if (gPanel && cPanel && gPanel.parentNode === cPanel.parentNode &&
+      document.activeElement !== gInput && !(gInput && gInput.value.trim())) {
+    var gUrgent = !(sentPending || sentDelivered);
+    var cUrgent = !myRed[weekId()];
+    var first = (cUrgent && !gUrgent) ? cPanel : gPanel;
+    var second = first === gPanel ? cPanel : gPanel;
+    if (first.nextElementSibling !== second) {
+      first.parentNode.insertBefore(first, second);
+    }
+  }
 }
 async function initWeekly() {
   var panel = document.getElementById("weeklyPanel"); if (!panel) return;
@@ -2118,6 +2166,17 @@ async function initWeekly() {
   document.getElementById("gratitudeHistoryClose").addEventListener("click", function () {
     document.getElementById("gratitudeHistoryOverlay").classList.add("hidden");
   });
+  [["gratitudeDetailBtn", "gratitudeDetail"],
+   ["couponDetailBtn", "couponDetail"]].forEach(function (pair) {
+    var b = document.getElementById(pair[0]);
+    var d = document.getElementById(pair[1]);
+    if (!b || !d) return;
+    b.addEventListener("click", function () {
+      var open = d.classList.toggle("hidden") === false;
+      b.setAttribute("aria-expanded", String(open));
+      b.textContent = open ? "Ocultar detalle" : "Ver detalle";
+    });
+  });
   document.getElementById("couponCard").addEventListener("click", function () {
     this.classList.toggle("flipped");
   });
@@ -2129,7 +2188,7 @@ async function initWeekly() {
       var ok = await weeklySend({ kind: "gratitude", week: weekId(),
         from: localStorage.getItem("cq-link-device-id"), text: "Esta semana te agradezco por " + text });
       msg.textContent = ok ? "Gratitud enviada cifrada." : "Vincula los dispositivos primero.";
-      if (ok) document.getElementById("gratitudeInput").value = "";
+      if (ok) { document.getElementById("gratitudeInput").value = ""; renderWeekly(); }
     } catch (e) { msg.textContent = "No se pudo enviar. Revisa tu conexión."; }
   });
   document.getElementById("couponRedeemBtn").addEventListener("click", async function () {

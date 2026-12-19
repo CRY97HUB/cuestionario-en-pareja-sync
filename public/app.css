@@ -576,3 +576,20 @@ html[data-theme="claro"] .tab-panel.feed .feed-card{box-shadow:0 12px 30px rgba(
 #tab-jugar #results .rcard:first-child,#tab-jugar #results .featured-card:first-child{margin-top:0}
 #tab-jugar .finish-zone.panel{margin-top:0}
 #couponPanel .coupon-card{margin-top:6px}
+
+/* Dinámicas organizada por urgencia (debug143y): sección Hoy
+   (cuestionario con tema, estado y botón; comparativa ahí) y
+   sección Esta semana (gratitud y cupones en tarjetas separadas
+   con estado y caducidad). Detalle plegable sin salir de la
+   pestaña; variables de cada apariencia, como el resto. */
+.dyn-section{display:grid;gap:14px;min-width:0;max-width:100%}
+.dyn-section-head{display:flex;align-items:baseline;justify-content:space-between;gap:10px;margin:6px 2px 0}
+.dyn-section-head h2{margin:0;font-size:1.35rem}
+.dyn-section-note{font-size:.85rem;font-weight:700;color:var(--pink);white-space:nowrap}
+.dyn-card-head{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.dyn-card-head h2{margin-bottom:0!important}
+.dyn-detail-btn{width:auto;min-height:40px;padding:8px 14px;font-size:.88rem;white-space:nowrap}
+.dyn-status{margin:8px 0 0;font-size:.95rem;color:var(--ink)}
+.dyn-status-label{font-weight:800;letter-spacing:.08em;text-transform:uppercase;font-size:.75rem;color:var(--pink);margin-right:6px}
+.dyn-expiry{margin:4px 0 10px;font-size:.88rem;color:var(--muted)}
+#tab-jugar .dyn-section .feed-card{margin:0}
