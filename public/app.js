@@ -1410,17 +1410,27 @@ function dateStrOf(d) {
   return String(d.getFullYear()) + String(d.getMonth() + 1).padStart(2, "0") + String(d.getDate()).padStart(2, "0");
 }
 function computeStreak(dates, todayStr) {
+  // Solo fechas válidas hasta hoy, sin duplicados; aritmética
+  // en UTC para que el cambio de hora local no repita un día.
   var set = {};
-  dates.forEach(function (d) { set[d] = true; });
-  var cursor = new Date(
+  dates.forEach(function (d) {
+    if (/^\d{8}$/.test(d) && d <= todayStr) set[d] = true;
+  });
+  function key(ms) {
+    var d = new Date(ms);
+    return "" + d.getUTCFullYear() +
+      String(d.getUTCMonth() + 1).padStart(2, "0") +
+      String(d.getUTCDate()).padStart(2, "0");
+  }
+  var cursor = Date.UTC(
     parseInt(todayStr.slice(0, 4), 10),
     parseInt(todayStr.slice(4, 6), 10) - 1,
     parseInt(todayStr.slice(6, 8), 10));
-  if (!set[dateStrOf(cursor)]) cursor.setDate(cursor.getDate() - 1);
+  if (!set[key(cursor)]) cursor -= 86400000;
   var streak = 0;
-  while (set[dateStrOf(cursor)]) {
+  while (set[key(cursor)]) {
     streak++;
-    cursor.setDate(cursor.getDate() - 1);
+    cursor -= 86400000;
   }
   return streak;
 }
