@@ -2269,17 +2269,6 @@ async function initWeekly() {
   document.getElementById("gratitudeHistoryClose").addEventListener("click", function () {
     document.getElementById("gratitudeHistoryOverlay").classList.add("hidden");
   });
-  [["gratitudeDetailBtn", "gratitudeDetail"],
-   ["couponDetailBtn", "couponDetail"]].forEach(function (pair) {
-    var b = document.getElementById(pair[0]);
-    var d = document.getElementById(pair[1]);
-    if (!b || !d) return;
-    b.addEventListener("click", function () {
-      var open = d.classList.toggle("hidden") === false;
-      b.setAttribute("aria-expanded", String(open));
-      b.textContent = open ? "Ocultar detalle" : "Ver detalle";
-    });
-  });
   document.getElementById("couponCard").addEventListener("click", function () {
     this.classList.toggle("flipped");
   });

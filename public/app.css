@@ -587,7 +587,6 @@ html[data-theme="claro"] .tab-panel.feed .feed-card{box-shadow:0 12px 30px rgba(
 .dyn-section-note{font-size:.85rem;font-weight:700;color:var(--pink);white-space:nowrap}
 .dyn-card-head{display:flex;align-items:center;justify-content:space-between;gap:10px}
 .dyn-card-head h2{margin-bottom:0!important}
-.dyn-detail-btn{width:auto;min-height:40px;padding:8px 14px;font-size:.88rem;white-space:nowrap}
 .dyn-status{margin:8px 0 0;font-size:.95rem;color:var(--ink)}
 .dyn-status-label{font-weight:800;letter-spacing:.08em;text-transform:uppercase;font-size:.75rem;color:var(--pink);margin-right:6px}
 .dyn-expiry{margin:4px 0 10px;font-size:.88rem;color:var(--muted)}
@@ -645,3 +644,21 @@ html[data-theme="claro"] .tab-panel.feed .feed-card{box-shadow:0 12px 30px rgba(
 #couponPanel .coupon-face{font-size:1.12rem;padding:24px}
 #couponPanel .btn{min-height:52px;font-size:1rem}
 @media (max-width:380px){.gratitude-space{padding:16px 14px}#weeklyPanel .gratitude-space-received .heart-box{width:128px;height:128px}}
+
+/* Gratitud y Cupones siempre con detalle (debug143z5) */
+.gratitude-panel,.coupon-panel{padding:22px 18px}
+.gratitude-panel .dyn-status,.coupon-panel .dyn-status{background:var(--card-2);border:1px solid var(--line);border-radius:14px;padding:12px 14px;line-height:1.45}
+.gratitude-panel .dyn-expiry,.coupon-panel .dyn-expiry{margin:10px 2px 16px;text-align:center}
+.gratitude-spaces{gap:18px}
+.gratitude-space{box-shadow:0 10px 28px rgba(0,0,0,.14)}
+.gratitude-space-received{padding:24px 18px 20px}
+.gratitude-space-received h3,.gratitude-space-write h3{text-align:center}
+#weeklyPanel .gratitude-space-received .heart-box{transition:transform .25s ease}
+#weeklyPanel .gratitude-space-received .heart-box:active{transform:scale(.97)}
+.gratitude-space-write{padding:22px 18px}
+.gratitude-space-write .field-label{text-align:center;line-height:1.4}
+.gratitude-space-write #gratitudeInput{min-height:190px;border-radius:16px}
+.gratitude-history-row .btn{width:100%}
+.coupon-panel .coupon-card{margin-top:14px}
+.coupon-panel .btn-row .btn{min-height:52px;font-size:1rem}
+@media (max-width:380px){.gratitude-panel,.coupon-panel{padding:18px 14px}.gratitude-space-write #gratitudeInput{min-height:170px}}

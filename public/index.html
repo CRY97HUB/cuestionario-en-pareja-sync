@@ -9,8 +9,8 @@
     <link rel="apple-touch-icon" href="icon-192.png" />
     <link rel="manifest" href="manifest.json" />
     <title>Cuestionario en pareja · Sala sincronizada</title>
-    <script src="appearance-init.js?v=debug143z4"></script>
-    <link rel="stylesheet" href="app.css?v=debug143z4" />
+    <script src="appearance-init.js?v=debug143z5"></script>
+    <link rel="stylesheet" href="app.css?v=debug143z5" />
   </head>
   <body>
     <!-- Tarjeta de medianoche: solo se muestra cuando hoy no hay tema. -->
@@ -91,7 +91,7 @@
            luego lo semanal. Cuestionario diario, Gratitud y Cupones
            son menús de acceso estilo Configuración: fila con estado
            y ›, vista propia con ‹ Dinámicas para volver
-           (debug143z4). -->
+           (debug143z5). -->
       <div id="dynMenu">
       <section class="dyn-section" aria-label="Hoy">
         <div class="dyn-section-head">
@@ -196,20 +196,18 @@
         <div class="dyn-view hidden" id="dynView-gratitud">
           <button class="cfg-back" data-dyn-back>‹ Dinámicas</button>
           <h2 class="cfg-view-title">Caja de gratitud</h2>
-        <section class="panel feed-card" id="weeklyPanel">
+        <section class="panel feed-card gratitude-panel" id="weeklyPanel">
           <p class="feed-kicker">Esta semana</p>
           <div class="dyn-card-head">
             <h2>Caja de gratitud</h2>
-            <button class="btn ghost dyn-detail-btn" id="gratitudeDetailBtn" aria-expanded="true" aria-controls="gratitudeDetail">Ocultar detalle</button>
           </div>
           <p class="dyn-status" id="gratitudeStatus">La tuya: pendiente de enviar · La de tu pareja: pendiente</p>
           <p class="dyn-expiry" id="gratitudeExpiry"></p>
-          <div id="gratitudeDetail">
           <div class="gratitude-spaces">
             <div class="gratitude-space gratitude-space-received">
               <h3>La gratitud de tu pareja</h3>
               <button class="heart-box" id="heartBoxBtn" aria-label="Abrir caja de gratitud"><img src="icon-192.png" alt="" /><span class="bow">🎀</span></button>
-              <p class="sub feed-mini-note">Toca el sobre para abrirla</p>
+              <p class="sub feed-mini-note">Toca la caja para abrir el sobre</p>
             </div>
             <div class="gratitude-space gratitude-space-write">
               <h3>Tu gratitud</h3>
@@ -219,7 +217,6 @@
             </div>
           </div>
           <div class="btn-row gratitude-history-row"><button class="btn ghost" id="gratitudeHistoryBtn">Ver gratitudes recibidas</button></div>
-          </div>
           <div class="envelope-overlay hidden" id="gratitudeHistoryOverlay">
             <div class="history-card">
               <button class="history-close" id="gratitudeHistoryClose" aria-label="Cerrar">✕</button>
@@ -242,15 +239,13 @@
         <div class="dyn-view hidden" id="dynView-cupones">
           <button class="cfg-back" data-dyn-back>‹ Dinámicas</button>
           <h2 class="cfg-view-title">Cupones</h2>
-        <section class="panel feed-card" id="couponPanel">
+        <section class="panel feed-card coupon-panel" id="couponPanel">
           <p class="feed-kicker">Esta semana</p>
           <div class="dyn-card-head">
             <h2>Cupones</h2>
-            <button class="btn ghost dyn-detail-btn" id="couponDetailBtn" aria-expanded="true" aria-controls="couponDetail">Ocultar detalle</button>
           </div>
           <p class="dyn-status" id="couponStatus">El tuyo: pendiente de canjear · El de tu pareja: pendiente</p>
           <p class="dyn-expiry" id="couponExpiry"></p>
-          <div id="couponDetail">
           <div class="coupon-card" id="couponCard">
             <div class="coupon-inner" id="couponInner">
               <div class="coupon-face" id="couponMine">Tu cupón de la semana</div>
@@ -259,7 +254,6 @@
           </div>
           <p class="sub feed-center">Toca la tarjeta para voltearla.</p>
           <div class="btn-row"><button class="btn ghost" id="couponRedeemBtn">Canjear mi cupón</button></div>
-          </div>
         </section>
         </div>
       </div>
@@ -405,6 +399,6 @@
          cargarse antes del script principal. -->
     <script src="libsodium.js"></script>
     <script src="libsodium-wrappers.js"></script>
-    <script src="app.js?v=debug143z4"></script>
+    <script src="app.js?v=debug143z5"></script>
   </body>
 </html>
