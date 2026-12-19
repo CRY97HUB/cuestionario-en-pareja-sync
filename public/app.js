@@ -254,7 +254,7 @@ function tickCountdown() {
 tickCountdown();
 setInterval(tickCountdown, 1000);
 
-/* ---------- Pestañas: Inicio · Jugar · Configuración ---------- */
+/* ---------- Pestañas: Inicio · Dinámicas · Configuración ---------- */
 document.getElementById("guideConfigBtn").addEventListener("click", function () {
   document.getElementById("guideBox").classList.remove("hidden");
 });
@@ -323,7 +323,7 @@ function show(id) {
     activateTab("inicio");
   } else if (id) {
     // En partida (compartir, responder, esperar, comparativa):
-    // pestaña Jugar y resto bloqueado; de la comparativa solo
+    // pestaña Dinámicas y resto bloqueado; de la comparativa solo
     // se sale con Terminar, como siempre.
     activateTab("jugar");
     setTabsLocked(false); // 1.4.2: pestañas libres en partida
@@ -765,7 +765,7 @@ async function resumeSession() {
     // «Restaurar sala», si quiere.
     var rm = document.getElementById("roomMsg");
     if (rm) {
-      rm.textContent = "Tu sala de hoy no está en el servidor (pudo reiniciarse). Toca «Responder cuestionario» en la pestaña Jugar para abrirla de nuevo.";
+      rm.textContent = "Tu sala de hoy no está en el servidor (pudo reiniciarse). Toca «Responder cuestionario» en la pestaña Dinámicas para abrirla de nuevo.";
       rm.className = "msg";
     }
     // La sala guardada ya no existe: si hoy tampoco hay tema,
@@ -1812,9 +1812,9 @@ document.getElementById("updateBtn").addEventListener("click", function () {
 document.getElementById("infoConfigBtn").addEventListener("click", function () {
   if (window.EnPareja && window.EnPareja.showInfo) { window.EnPareja.showInfo(); return; }
   var msg = document.getElementById("infoMsg");
-  msg.textContent = "Novedades de esta debug: sin modo manual, «Responder cuestionario» en Jugar con cuenta regresiva tras responder, y notificación a medianoche."
-    + "Jugar inhabilitado tras completar, desvincular e interfaz por pestañas "
-    + "(Inicio, Guía, Jugar, Configuración). Seguridad: respuestas y nombres cifrados de "
+  msg.textContent = "Novedades de esta debug: sin modo manual, «Responder cuestionario» en Dinámicas con cuenta regresiva tras responder, y notificación a medianoche."
+    + "Dinámicas inhabilitado tras completar, desvincular e interfaz por pestañas "
+    + "(Inicio, Dinámicas, Configuración). Seguridad: respuestas y nombres cifrados de "
     + "extremo a extremo con ChaCha20-Poly1305; código de sala de 8 caracteres; sin cuentas.";
   msg.className = "msg ok";
 });

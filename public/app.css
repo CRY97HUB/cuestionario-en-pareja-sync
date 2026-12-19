@@ -397,7 +397,7 @@ html[data-theme="navidad"] section.panel::before {
   line-height: 1; flex: 0 0 auto;
 }
 
-/* ---------- Pestañas: Inicio · Guía · Jugar · Configuración ----------
+/* ---------- Pestañas: Inicio · Dinámicas · Configuración ----------
    Barra inferior fija acorde al estilo original; usa las mismas
    variables, así cada apariencia la tiñe. */
 .wrap { padding-bottom: 118px; }
@@ -497,11 +497,11 @@ html[data-theme="claro"] .cfg-row{border-bottom-color:rgba(42,33,64,.1)}
    —tiempo juntos, fechas destacadas, gratitud y cupones,
    racha/historial— acomodado en tarjetas con las variables de
    cada apariencia, sin tocar IDs ni funciones. */
-#tab-inicio.feed{display:grid;gap:14px}
-#tab-inicio.feed section.panel.feed-card{margin:0;padding:18px;border-radius:24px;box-shadow:0 12px 30px rgba(0,0,0,.18)}
-html[data-theme="claro"] #tab-inicio.feed section.panel.feed-card{box-shadow:0 12px 30px rgba(42,33,64,.12)}
+.tab-panel.feed{display:grid;gap:14px}
+.tab-panel.feed .feed-card{margin:0;padding:18px;border-radius:24px;box-shadow:0 12px 30px rgba(0,0,0,.18)}
+html[data-theme="claro"] .tab-panel.feed .feed-card{box-shadow:0 12px 30px rgba(42,33,64,.12)}
 .feed-kicker{margin:0 0 4px;font-size:.78rem;font-weight:800;letter-spacing:.12em;text-transform:uppercase;color:var(--pink)}
-#tab-inicio.feed section.panel.feed-card h2{margin-bottom:10px}
+.tab-panel.feed .feed-card h2{margin-bottom:10px}
 .feed-hero{background:linear-gradient(135deg,var(--btn-a),var(--btn-b))!important;color:var(--btn-ink);border-color:transparent!important;text-align:center}
 .feed-hero .feed-kicker{color:inherit;opacity:.85}
 .feed-hero-title{font-size:1rem!important;opacity:.9;margin-bottom:2px!important}
@@ -539,7 +539,7 @@ img,svg,canvas,video{max-width:100%}
 .wrap{width:100%;max-width:min(680px,100%);padding:20px 14px calc(28px + env(safe-area-inset-bottom))}
 .tab-bar{max-width:100%}
 .tab-btn{min-width:0;overflow-wrap:anywhere}
-#tab-inicio.feed,section.panel,.how,.qcard,.rcard{min-width:0;max-width:100%}
+.tab-panel.feed,section.panel,.how,.qcard,.rcard{min-width:0;max-width:100%}
 .feed-grid{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
 .feed-mini,.feed-subcard{min-width:0}
 .feed-rail{max-width:100%;overscroll-behavior-x:contain;scrollbar-width:none}
@@ -553,3 +553,26 @@ img,svg,canvas,video{max-width:100%}
 h1,h2,h3,p,.btn,.opt,.hist-row,.ans-row{overflow-wrap:anywhere}
 input.text-input,#gratitudeInput{max-width:100%;min-width:0}
 @media (max-width:380px){.wrap{padding-left:10px;padding-right:10px}.feed-rail .hist-row{flex-basis:min(132px,72vw)}}
+
+/* Dinámicas como feed de tarjetas (debug143x): primero el
+   cuestionario del día y luego, por separado, caja de
+   gratitud y cupones; «Esta semana» sale de Inicio, que
+   queda con tiempo juntos, fechas y racha/recuerdos.
+   Mismo principio que Inicio, con las variables de cada
+   apariencia; cupones rosa/lavanda, sobre lavanda y hoja
+   crema intactos. */
+.tab-panel.feed .feed-card{background:var(--card);border:1px solid var(--line);border-radius:24px;padding:18px;box-shadow:0 12px 30px rgba(0,0,0,.18)}
+html[data-theme="claro"] .tab-panel.feed .feed-card{box-shadow:0 12px 30px rgba(42,33,64,.12)}
+#tab-jugar .day-head.feed-card{margin:0;text-align:left}
+#tab-jugar .day-head.feed-hero p{color:inherit;opacity:.92}
+#tab-jugar .day-head.feed-hero .chip{background:var(--card);color:var(--muted);border-color:transparent}
+#tab-jugar .day-head.feed-hero .chip strong{color:var(--ink)}
+#tab-jugar .day-head.feed-hero .chip.pink{background:var(--pink-deep);color:var(--chip-ink)}
+#tab-jugar .progress-row{margin:0 2px 10px}
+#tab-jugar .qcard{background:var(--card-2)}
+#tab-jugar #resultsSection:not(.hidden){display:grid;gap:14px;min-width:0}
+#tab-jugar .finish-banner{margin-top:0}
+#tab-jugar .panel-results{margin-top:0}
+#tab-jugar #results .rcard:first-child,#tab-jugar #results .featured-card:first-child{margin-top:0}
+#tab-jugar .finish-zone.panel{margin-top:0}
+#couponPanel .coupon-card{margin-top:6px}
