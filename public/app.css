@@ -608,6 +608,10 @@ html[data-theme="claro"] .tab-panel.feed .feed-card{box-shadow:0 12px 30px rgba(
 .streak-day.today .streak-day-dot{outline:2px solid var(--pink);outline-offset:2px}
 .streak-day.today .streak-day-name{color:var(--pink)}
 .streak-day.future{opacity:.45}
+/* El rail de Recuerdos se desliza en horizontal dentro de la
+   racha sin arrastrar la página ni cambiar de pestaña (v143d);
+   el gesto vertical sigue desplazando la página. */
+#streakPanel .feed-rail{touch-action:pan-x pan-y;overscroll-behavior-x:contain}
 
 /* Cuestionario diario, Gratitud y Cupones como menús de acceso
    (debug143z3): filas con icono, estado y › como Configuración,

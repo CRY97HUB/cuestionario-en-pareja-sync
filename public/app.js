@@ -288,15 +288,26 @@ function setTabsLocked(locked) {
     activateTab(t);
   });
 });
-// Deslizar a izquierda/derecha cambia de pestaña.
+// Deslizar a izquierda/derecha cambia de pestaña, salvo si el
+// gesto empieza dentro del apartado de racha (#streakPanel): esa
+// zona queda inhibida para que solo se deslice la racha (su rail
+// de Recuerdos) sin cambiar de pestaña (v143d).
 (function () {
   var order = ["inicio", "jugar", "config"];
-  var startX = null, startY = null;
+  var startX = null, startY = null, swipeInhibited = false;
   document.addEventListener("touchstart", function (e) {
+    swipeInhibited = !!(e.target && e.target.closest &&
+      e.target.closest("#streakPanel"));
+    if (swipeInhibited) { startX = startY = null; return; }
     var t = e.changedTouches[0];
     startX = t.clientX; startY = t.clientY;
   }, { passive: true });
   document.addEventListener("touchend", function (e) {
+    if (swipeInhibited) {
+      swipeInhibited = false;
+      startX = startY = null;
+      return;
+    }
     if (startX === null || tabsLocked) return;
     var t = e.changedTouches[0];
     var dx = t.clientX - startX, dy = t.clientY - startY;
@@ -305,6 +316,10 @@ function setTabsLocked(locked) {
     var i = order.indexOf(currentTab);
     var next = dx < 0 ? i + 1 : i - 1;
     if (next >= 0 && next < order.length) activateTab(order[next]);
+  }, { passive: true });
+  document.addEventListener("touchcancel", function () {
+    swipeInhibited = false;
+    startX = startY = null;
   }, { passive: true });
 })();
 function goToName(msgSetter) {
