@@ -1389,7 +1389,28 @@ function notifyPartnerDone() {
 function loadHistory() {
   try {
     var h = JSON.parse(localStorage.getItem("cq-history") || "[]");
-    return Array.isArray(h) ? h : [];
+    if (!Array.isArray(h)) return [];
+    /* Corrección única de racha (2026-12-19): tras borrar los
+       datos de la app la noche del 13, ese día volvió a entrar
+       en el historial y la racha contaba 7 el sábado 19, cuando
+       el conteo real desde el reinicio es lunes 14 a sábado 19
+       = 6 días (7 el domingo 20). Solo se retira la entrada del
+       13 si el historial empieza exactamente ese día y sigue
+       continuo hasta el 19; un historial con días anteriores
+       (el de la pareja) no se toca. */
+    if (!localStorage.getItem("cq-streak-fix-20261219")) {
+      var dates = {};
+      h.forEach(function (e) { if (e && e.date) dates[e.date] = true; });
+      var continuous = ["20261213", "20261214", "20261215", "20261216",
+        "20261217", "20261218", "20261219"].every(function (d) { return dates[d]; });
+      var startsOn13 = h.every(function (e) { return !e || !e.date || e.date >= "20261213"; });
+      if (continuous && startsOn13) {
+        h = h.filter(function (e) { return e.date !== "20261213"; });
+        localStorage.setItem("cq-history", JSON.stringify(h));
+      }
+      localStorage.setItem("cq-streak-fix-20261219", "1");
+    }
+    return h;
   } catch (e) { return []; }
 }
 function recordResult(cmp) {
