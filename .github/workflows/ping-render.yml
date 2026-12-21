@@ -2,8 +2,9 @@ name: Ping Render (debug y producción)
 
 on:
   schedule:
-    # Cada 10 minutos (UTC). GitHub puede retrasar la ejecución unos minutos.
-    - cron: "*/10 * * * *"
+    # Cada 14 minutos (UTC), en los minutos 3, 17, 31, 45 y 59 para evitar
+    # el inicio de hora, cuando GitHub retrasa o descarta más ejecuciones.
+    - cron: "3,17,31,45,59 * * * *"
   workflow_dispatch:
 
 permissions:
@@ -17,23 +18,39 @@ jobs:
   ping:
     name: Ping a /api/health
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 10
     steps:
       - name: Ping producción (release)
         run: |
           echo "Ping producción: https://cuestionario-en-pareja-sync.onrender.com/api/health"
-          curl --fail --silent --show-error \
-            --max-time 90 \
-            --retry 2 --retry-delay 10 --retry-all-errors \
-            https://cuestionario-en-pareja-sync.onrender.com/api/health
-          echo
+          # Render dormido responde 502/429 mientras despierta (30-60 s):
+          # reintentar hasta 12 veces cada 15 s antes de darlo por fallido.
+          for i in $(seq 1 12); do
+            if curl --fail --silent --show-error --max-time 30 \
+              https://cuestionario-en-pareja-sync.onrender.com/api/health; then
+              echo
+              echo "Producción despierta (intento $i)."
+              exit 0
+            fi
+            echo "Intento $i sin respuesta; reintentando en 15 s..."
+            sleep 15
+          done
+          echo "Producción no respondió tras 12 intentos."
+          exit 1
 
       - name: Ping debug
         if: always()
         run: |
           echo "Ping debug: https://cuestionario-en-pareja-debug.onrender.com/api/health"
-          curl --fail --silent --show-error \
-            --max-time 90 \
-            --retry 2 --retry-delay 10 --retry-all-errors \
-            https://cuestionario-en-pareja-debug.onrender.com/api/health
-          echo
+          for i in $(seq 1 12); do
+            if curl --fail --silent --show-error --max-time 30 \
+              https://cuestionario-en-pareja-debug.onrender.com/api/health; then
+              echo
+              echo "Debug despierta (intento $i)."
+              exit 0
+            fi
+            echo "Intento $i sin respuesta; reintentando en 15 s..."
+            sleep 15
+          done
+          echo "Debug no respondió tras 12 intentos."
+          exit 1
