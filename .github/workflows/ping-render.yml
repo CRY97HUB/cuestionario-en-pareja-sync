@@ -2,9 +2,15 @@ name: Ping Render (debug y producción)
 
 on:
   schedule:
-    # Cada 14 minutos (UTC), en los minutos 3, 17, 31, 45 y 59 para evitar
-    # el inicio de hora, cuando GitHub retrasa o descarta más ejecuciones.
-    - cron: "3,17,31,45,59 * * * *"
+    # Producción despierta de 08:00 a 24:00 hora de Cuba (UTC-4), ping
+    # cada 14 minutos en los minutos 3, 17, 31, 45 y 59 para evitar el
+    # inicio de hora, cuando GitHub retrasa o descarta más ejecuciones.
+    # El ping de las 11:59 UTC (07:59 Cuba) la despierta para las 08:00.
+    # Debug no recibe ping programado: solo se despierta a mano
+    # (workflow_dispatch) cuando está en uso, para no agotar las
+    # 750 horas gratuitas mensuales del workspace entre ambos servicios.
+    - cron: "59 11 * * *"
+    - cron: "3,17,31,45,59 12-23,0-3 * * *"
   workflow_dispatch:
 
 permissions:
@@ -38,8 +44,8 @@ jobs:
           echo "Producción no respondió tras 12 intentos."
           exit 1
 
-      - name: Ping debug
-        if: always()
+      - name: Ping debug (solo manual)
+        if: github.event_name == 'workflow_dispatch'
         run: |
           echo "Ping debug: https://cuestionario-en-pareja-debug.onrender.com/api/health"
           for i in $(seq 1 12); do
