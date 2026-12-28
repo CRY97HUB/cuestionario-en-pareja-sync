@@ -9,8 +9,8 @@
     <link rel="apple-touch-icon" href="icon-192.png" />
     <link rel="manifest" href="manifest.json" />
     <title>Cuestionario en pareja · Sala sincronizada</title>
-    <script src="appearance-init.js?v=v143b"></script>
-    <link rel="stylesheet" href="app.css?v=v143d" />
+    <script src="appearance-init.js?v=debug143z7"></script>
+    <link rel="stylesheet" href="app.css?v=debug143z8" />
   </head>
   <body>
     <!-- Tarjeta de medianoche: solo se muestra cuando hoy no hay tema. -->
@@ -91,7 +91,7 @@
            luego lo semanal. Cuestionario diario, Gratitud y Cupones
            son menús de acceso estilo Configuración: fila con estado
            y ›, vista propia con ‹ Dinámicas para volver
-           (v143b). -->
+           (debug143z7). -->
       <div id="dynMenu">
       <section class="dyn-section" aria-label="Hoy">
         <div class="dyn-section-head">
@@ -228,7 +228,7 @@
             <div class="envelope-card" id="envelopeCard">
               <div class="envelope-flap"></div>
               <img class="wax-seal" src="icon-192.png" alt="" />
-              <div class="envelope-sheet"><p class="envelope-text" id="envelopeText"></p></div>
+              <div class="envelope-sheet"><p class="envelope-text" id="envelopeText"></p><div id="gratitudeReactions" class="gratitude-reactions"></div></div>
               <button class="btn ghost" id="envelopeCloseBtn">Cerrar</button>
             </div>
           </div>
@@ -399,6 +399,6 @@
          cargarse antes del script principal. -->
     <script src="libsodium.js"></script>
     <script src="libsodium-wrappers.js"></script>
-    <script src="app.js?v=v143d"></script>
+    <script src="app.js?v=debug143z8"></script>
   </body>
 </html>
