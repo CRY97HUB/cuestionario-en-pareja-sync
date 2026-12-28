@@ -288,15 +288,26 @@ function setTabsLocked(locked) {
     activateTab(t);
   });
 });
-// Deslizar a izquierda/derecha cambia de pestaña.
+// Deslizar a izquierda/derecha cambia de pestaña, salvo si el
+// gesto empieza dentro del apartado de racha (#streakPanel): esa
+// zona queda inhibida para que solo se deslice la racha (su rail
+// de Recuerdos) sin cambiar de pestaña (debug143z8).
 (function () {
   var order = ["inicio", "jugar", "config"];
-  var startX = null, startY = null;
+  var startX = null, startY = null, swipeInhibited = false;
   document.addEventListener("touchstart", function (e) {
+    swipeInhibited = !!(e.target && e.target.closest &&
+      e.target.closest("#streakPanel"));
+    if (swipeInhibited) { startX = startY = null; return; }
     var t = e.changedTouches[0];
     startX = t.clientX; startY = t.clientY;
   }, { passive: true });
   document.addEventListener("touchend", function (e) {
+    if (swipeInhibited) {
+      swipeInhibited = false;
+      startX = startY = null;
+      return;
+    }
     if (startX === null || tabsLocked) return;
     var t = e.changedTouches[0];
     var dx = t.clientX - startX, dy = t.clientY - startY;
@@ -305,6 +316,10 @@ function setTabsLocked(locked) {
     var i = order.indexOf(currentTab);
     var next = dx < 0 ? i + 1 : i - 1;
     if (next >= 0 && next < order.length) activateTab(order[next]);
+  }, { passive: true });
+  document.addEventListener("touchcancel", function () {
+    swipeInhibited = false;
+    startX = startY = null;
   }, { passive: true });
 })();
 function goToName(msgSetter) {
@@ -2157,7 +2172,23 @@ async function weeklySync() {
       if (!hist.some(function (h) { return h.week === obj.week && h.from === obj.from; })) {
         hist.unshift({ week: obj.week, from: obj.from, text: obj.text });
         weeklySave("cq-gratitude-history", hist.slice(0, 104));
+        var notified = weeklyLoad("cq-gratitude-notified", {});
+        if (!notified[obj.week]) {
+          notified[obj.week] = true;
+          weeklySave("cq-gratitude-notified", notified);
+          if (window.EnPareja && EnPareja.notifyNow)
+            EnPareja.notifyNow("Gratitud recibida",
+              "Tu pareja te dejó una gratitud esta semana. Ábrela en Dinámicas.", "1431");
+        }
       }
+    } else if (obj.kind === "reaction") {
+      var rec = weeklyLoad("cq-gratitude-reaction-received", {});
+      var isNew = rec[obj.week] !== obj.emoji;
+      rec[obj.week] = obj.emoji;
+      weeklySave("cq-gratitude-reaction-received", rec);
+      if (isNew && window.EnPareja && EnPareja.notifyNow)
+        EnPareja.notifyNow("Reacción a tu gratitud",
+          "Tu pareja reaccionó " + obj.emoji + " a tu gratitud.", "1432");
     } else if (obj.kind === "coupon") {
       weeklySave("cq-partner-coupon", { week: obj.week, coupon: obj.coupon });
     } else if (obj.kind === "redeem") {
@@ -2217,11 +2248,13 @@ function renderWeekly() {
   var sentPrefix = "gratitude-" + weekId() + "-";
   var sentPending = Object.keys(pending).some(function (id) { return id.indexOf(sentPrefix) === 0; });
   var sentDelivered = Object.keys(delivered).some(function (id) { return id.indexOf(sentPrefix) === 0; });
+  var recReceived = weeklyLoad("cq-gratitude-reaction-received", {})[weekId()];
   var gStatus = document.getElementById("gratitudeStatus");
   if (gStatus) gStatus.textContent =
     "La tuya: " + (sentDelivered ? "enviada y recibida por tu pareja"
       : sentPending ? "enviada" : "pendiente de enviar") +
-    " · La de tu pareja: " + (thisWeek ? "recibida" : "pendiente");
+    " · La de tu pareja: " + (thisWeek ? "recibida" : "pendiente") +
+    (recReceived ? " · Su reacción: " + recReceived : "");
   var cStatus = document.getElementById("couponStatus");
   if (cStatus) cStatus.textContent =
     "El tuyo: " + (myRed[weekId()] ? "canjeado" : "pendiente de canjear") +
@@ -2262,6 +2295,31 @@ async function initWeekly() {
     document.getElementById("envelopeText").textContent = cur ? cur.text
       : "Tu pareja aún no ha enviado la gratitud de esta semana.";
     document.getElementById("envelopeCard").classList.remove("open");
+    var rBox = document.getElementById("gratitudeReactions");
+    if (rBox) {
+      rBox.innerHTML = "";
+      var myReaction = weeklyLoad("cq-gratitude-reaction-sent", {})[weekId()];
+      ["❤️", "🥹", "😂", "🙏", "🔥", "🥰"].forEach(function (emoji) {
+        var b = document.createElement("button");
+        b.type = "button"; b.textContent = emoji;
+        b.style.cssText = "font-size:26px;background:none;border:2px solid " +
+          (myReaction === emoji ? "#c9a227" : "transparent") +
+          ";border-radius:50%;width:48px;height:48px;cursor:pointer";
+        b.addEventListener("click", async function (ev) {
+          ev.stopPropagation();
+          var sent = weeklyLoad("cq-gratitude-reaction-sent", {});
+          sent[weekId()] = emoji;
+          weeklySave("cq-gratitude-reaction-sent", sent);
+          rBox.querySelectorAll("button").forEach(function (x) {
+            x.style.borderColor = x.textContent === emoji ? "#c9a227" : "transparent";
+          });
+          weeklySend({ kind: "reaction", week: weekId(),
+            from: localStorage.getItem("cq-link-device-id"), emoji: emoji })
+            .catch(function () {});
+        });
+        rBox.appendChild(b);
+      });
+    }
     document.getElementById("envelopeOverlay").classList.remove("hidden");
   });
   document.getElementById("envelopeCard").addEventListener("click", function () {
