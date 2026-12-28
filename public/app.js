@@ -2212,6 +2212,28 @@ async function weeklySync() {
       for (var id in pend) { if (!delivered[id]) await weeklySend(pend[id]); }
     }
   } catch (e) {}
+  // Avisos pendientes aunque se recogieran antes de esta versión:
+  // cada parte recibe el suyo al sincronizar, una vez por semana.
+  try {
+    var histNow = weeklyLoad("cq-gratitude-history", []);
+    var notifiedNow = weeklyLoad("cq-gratitude-notified", {});
+    if (histNow.some(function (h) { return h.week === weekId(); }) && !notifiedNow[weekId()]) {
+      notifiedNow[weekId()] = true;
+      weeklySave("cq-gratitude-notified", notifiedNow);
+      if (window.EnPareja && EnPareja.notifyNow)
+        EnPareja.notifyNow("Gratitud recibida",
+          "Tu pareja te dejó una gratitud esta semana. Ábrela en Dinámicas.", "1431");
+    }
+    var recNow = weeklyLoad("cq-gratitude-reaction-received", {})[weekId()];
+    var recNotified = weeklyLoad("cq-reaction-notified", {});
+    if (recNow && recNotified[weekId()] !== recNow) {
+      recNotified[weekId()] = recNow;
+      weeklySave("cq-reaction-notified", recNotified);
+      if (window.EnPareja && EnPareja.notifyNow)
+        EnPareja.notifyNow("Reacción a tu gratitud",
+          "Tu pareja reaccionó " + recNow + " a tu gratitud.", "1432");
+    }
+  } catch (e) {}
   renderWeekly();
 }
 function weeklyExpiryText() {
@@ -2373,6 +2395,9 @@ async function initWeekly() {
   } catch (e) {}
   renderWeekly();
   weeklySync().catch(function () {});
+  document.addEventListener("visibilitychange", function () {
+    if (!document.hidden) weeklySync().catch(function () {});
+  });
 }
 initWeekly();
 
